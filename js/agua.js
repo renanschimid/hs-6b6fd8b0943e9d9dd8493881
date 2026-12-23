@@ -7,6 +7,11 @@ float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(
 float rv(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*rv(p);p=p*2.03+vec2(17.1,9.2);a*=.5;}return v;}`;
+// Opção nova (variante 'onda' = 'nova'): o.nova liga três trechos a mais no shader da face. Sem ela o texto do shader é exatamente o de sempre.
+//   aSomb (por vértice): quanto aquele ponto está embaixo do lip, dentro do tubo. Lá não tem céu: a cor escurece e o reflexo do céu some.
+//   riscos da parede com tamanho fixo em METROS (na onda grande aparecem mais riscos, menores; antes esticavam junto com a onda). Em 6 pés fica igual ao clássico.
+const NOVA_DECL=`varying float vS;
+      #define uEscX 1.26`,NOVA_SOMB=`base*=1.-0.87*vS;fr*=1.-0.95*vS;`,NOVA_ESP=`esp*=1.-vS;`;   // NOVA_ESP: as pintas brancas da parede não aparecem lá dentro do tubo
 function materialAgua(o){o=o||{};
   return new THREE.ShaderMaterial({
     side:o.lados||THREE.DoubleSide,transparent:!!o.transparente,depthWrite:!o.transparente,
@@ -17,8 +22,8 @@ function materialAgua(o){o=o||{};
       uNebP:{value:new THREE.Vector2(50,300)},uOpac:{value:o.opac||1},uPintas:{value:o.pintas?1:0},uMarola:{value:o.marola||0.35},uEsc:{value:o.esc||1},uMarB:{value:o.marolaB||o.marola||0.35},uEscB:{value:o.escB||o.esc||1},uCort:{value:o.cortina?1:0},uEspec:{value:o.espec===undefined?0.45:o.espec},uOff:{value:new THREE.Vector2()},
       uMarF:{value:o.mar?1:0},uRea:{value:new THREE.Vector4(0,0,0,1)},uEscX:{value:1},uRisco:{value:o.risco===undefined?0.22:o.risco},uRiscoM:{value:o.riscoM===undefined?0.3:o.riscoM}},
     vertexShader:`
-      attribute float aFoam,aMar,aAlt;varying float vF,vM,vAlt;varying vec3 vC,vN,vW;varying vec2 vU;
-      void main(){vF=aFoam;vM=aMar;vAlt=aAlt;
+      attribute float aFoam,aMar,aAlt;varying float vF,vM,vAlt;varying vec3 vC,vN,vW;varying vec2 vU;${o.nova?'attribute float aSomb;varying float vS;':''}
+      void main(){vF=aFoam;vM=aMar;vAlt=aAlt;${o.nova?'vS=aSomb;':''}
         #ifdef USE_COLOR
           vC=color;
         #else
@@ -27,7 +32,7 @@ function materialAgua(o){o=o||{};
         vU=uv;vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
     fragmentShader:`
       uniform vec4 uRea;uniform float uT,uOpac,uPintas,uMarola,uEsc,uMarB,uEscB,uCort,uEspec,uMarF,uRisco,uRiscoM,uEscX;uniform vec2 uOff;varying float vM,vAlt;uniform vec3 uSol,uSolCor,uCeuA,uCeuH,uCor,uNeb;uniform vec2 uNebP;
-      varying float vF;varying vec3 vC,vN,vW;varying vec2 vU;
+      varying float vF;varying vec3 vC,vN,vW;varying vec2 vU;${o.nova?NOVA_DECL:''}
       ${AGUA_GLSL_RUIDO}
       vec3 ceu(vec3 r){float k=clamp(r.y*1.6,0.,1.);return mix(uCeuH,uCeuA,k);}
       void main(){
@@ -53,9 +58,9 @@ function materialAgua(o){o=o||{};
         vec3 Nw=normalize(N+mix(uMarola,uMarB,vM)*pert),Ns=normalize(vec3(0.,1.,0.)+uMarB*pert);
         N=normalize(mix(Nw,Ns,vM));
         float fr=mix(0.02+0.98*pow(1.-max(dot(Nw,V),0.),5.),0.02+0.98*pow(1.-max(dot(Ns,V),0.),5.),vM);
-        vec3 base=uCor*vC;float longe=1./(1.+dd*0.012);
+        vec3 base=uCor*vC;float longe=1./(1.+dd*0.012);${o.nova?NOVA_SOMB:''}
         // riscos de marola na parede: faixas finas claras e escuras ao longo da onda, que acompanham a curva da face e sobem devagar
-        if(sM<0.99&&uCort<0.5){float rk=fbm(vec2(wx*uEscX*0.95+vU.y*2.,vU.y*46.-uT*0.45));
+        if(sM<0.99&&uCort<0.5){float rk=fbm(vec2(wx*uEscX*0.95+vU.y*2.,${o.nova?'vW.y*12.6':'vU.y*46.'}-uT*0.45));
           base*=1.+uRisco*(smoothstep(0.39,0.61,rk)-0.5)*(1.-sM);}
         // mar entre as ondas (rodada 3): água lisa com FAIXAS LARGAS, de borda mole e torta, onde o céu reflete mais ou menos (antes eram riscos finos e retos, de persiana)
         if(sM>0.01&&uCort<0.5){float bd=smoothstep(0.3,0.7,fbm(vec2(wx*0.06+1.6*sin(q*0.09),q*0.36+0.9*sin(wx*0.045))));
@@ -119,10 +124,77 @@ function materialAgua(o){o=o||{};
           // reação perto do surfista (rodada 5): uRea = x na água, altura, força (0 a 1) e raio em metros. A água ali embranquece em tufos, avisando que ele está encostando
           if(uRea.z>0.01){vec2 dr=vec2(wx-uRea.x,(vW.y-uRea.y)*1.25)/uRea.w;float re=uRea.z*exp(-dot(dr,dr)*1.6)*smoothstep(0.25,0.6,0.5*fbm(vec2(fx*3.2,fy*2.6+uT*2.4))+0.5*ris+0.22*uRea.z);veuC=max(veuC,0.92*re*(1.-0.6*rol));}
           cort=mix(fe*barra*clamp(al0+0.22*(ris-0.5)+0.32*pe+0.3*somb+0.3*monte,0.,0.99),f*0.97,rol);esp=0.;}
-        vec3 branco=vec3(0.93,0.96,0.98)*(0.75+0.25*max(dot(N,uSol),0.));
+        vec3 branco=vec3(0.93,0.96,0.98)*(0.75+0.25*max(dot(N,uSol),0.));${o.nova?NOVA_ESP:''}
         c*=cRis;c=mix(c,branco*brS,veuC);c=mix(c,branco,esp);
         float dist=length(cameraPosition-vW);c=mix(c,uNeb,smoothstep(uNebP.x,uNebP.y,dist));
         float al=mix(uOpac,1.,esp);if(uCort>0.5){al=cort;if(al<0.2)discard;}   // o lençol grava profundidade (o que está atrás dele fica atrás): onde ele é ralo demais, não desenha nada
+        gl_FragColor=vec4(c,al);
+        #include <encodings_fragment>
+      }`})}
+
+// ===== ONDA NOVA (variante 'onda' = 'nova', Maré, frente 1 rodada 1): material do LIP =====
+// O lip novo é um SÓLIDO de água (lado de cima = dorso, lado de baixo = teto do tubo) que continua a parede. Este material desenha só o lado de fora de cada superfície
+// (como um sólido fechado): pela câmera do jogo aparece o dorso, e o teto só aparece pra quem olha por baixo ou de dentro.
+// Atributos por vértice: aL = (u de 0 na raiz a 1 na ponta, metros até a ponta, espessura em metros, metros desde a raiz);
+// aK = (crista branca de 0 a 1, ponta batendo na água, tau, presença); uv = (quanto já virou espuma, 0 dorso ou 1 teto).
+// Tudo que é textura aqui tem tamanho fixo em METROS (riscos, franja, grão): na onda grande fica miúdo, na pequena fica graúdo.
+// ref = material da face (empresta relógio, sol, céu e neblina); rea = material da cortina clássica (empresta o aviso de que o surfista está encostando, uRea).
+function materialLip(ref,rea){const U=ref.uniforms;
+  return new THREE.ShaderMaterial({side:THREE.DoubleSide,transparent:true,depthWrite:true,vertexColors:true,
+    uniforms:{uT:U.uT,uSol:U.uSol,uSolCor:U.uSolCor,uCeuA:U.uCeuA,uCeuH:U.uCeuH,uNeb:U.uNeb,uNebP:U.uNebP,uOff:U.uOff,uLado:{value:1},uRea:rea?rea.uniforms.uRea:{value:new THREE.Vector4(0,0,0,1)}},
+    vertexShader:`
+      attribute vec4 aL,aK;varying vec4 vL,vK;varying vec3 vC,vN,vW;varying vec2 vU;
+      void main(){vL=aL;vK=aK;vC=color;vU=uv;vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+    fragmentShader:`
+      uniform float uT,uLado;uniform vec2 uOff,uNebP;uniform vec3 uSol,uSolCor,uCeuA,uCeuH,uNeb;uniform vec4 uRea;
+      varying vec4 vL,vK;varying vec3 vC,vN,vW;varying vec2 vU;
+      ${AGUA_GLSL_RUIDO}
+      vec3 ceu(vec3 r){float k=clamp(r.y*1.6,0.,1.);return mix(uCeuH,uCeuA,k);}
+      void main(){
+        if(gl_FrontFacing!=(uLado>0.))discard;                                                // sólido fechado: o lado de dentro de cada superfície não é desenhado
+        float u=vL.x,dT=vL.y,esp=vL.z,arco=vL.w,bran=vK.x,toca=vK.y,pres=vK.w,esm=vU.x,teto=vU.y;
+        if(pres<0.03)discard;
+        vec3 N=normalize(vN)*uLado,V=normalize(cameraPosition-vW);
+        float wx=vW.x+uOff.x,dist=length(cameraPosition-vW),comp=dT+arco,ua=arco/max(comp,0.05);   // ua: 0 na raiz, 1 na ponta, em metros de lip
+        // riscos ao longo da água que dobra e cai: colunas mais grossas (claras) e mais finas (escuras), compridas no sentido da queda
+        float r1=rv(vec2(wx*11.,arco*0.5-uT*1.9)),r2=rv(vec2(wx*27.,arco*0.9-uT*2.8)),r3=rv(vec2(wx*3.3,arco*0.2-uT*0.8));
+        float ris=0.45*r1+0.3*r2+0.25*r3;
+        // franja: a borda de baixo do lip se desfaz em dedos e gotas de 5 a 35 cm (some quando a ponta já bateu na água ou virou espuma, e num lip que mal saiu)
+        float fl=min(0.04+0.3*rv(vec2(wx*1.3,uT*0.4))*rv(vec2(wx*3.7,5.+uT*0.7))+0.09*rv(vec2(wx*8.,3.+uT*0.9)),0.25*comp)*(1.-0.85*max(toca,esm))*smoothstep(0.4,1.6,comp);
+        float fj=smoothstep(fl*(0.3+0.3*r1),fl*(0.85+0.3*r1),dT);
+        if(fl>0.004&&fj<0.4)discard;
+        float fino=exp(-esp*5.);                                                              // 1 = película fina (ponta), perto de 0 = laje grossa (raiz de onda grande)
+        vec3 c;float al;
+        if(teto>0.5){
+          // por dentro: sem céu. Escuro, com o verde da luz que atravessa a água fina perto da borda
+          c=vC*(0.24+0.12*ris)+vC*vec3(0.5,1.2,1.0)*0.3*exp(-esp*2.2)*smoothstep(0.2,1.,ua);al=1.;
+        }else{
+          float dif=(0.55+0.45*max(dot(N,uSol),0.))*mix(0.7,1.14,smoothstep(-0.25,0.95,N.y));   // volume do rolo: claro em cima, onde a água dobra, e mais escuro onde ela já cai em pé
+          c=vC*dif*(1.+0.4*(ris-0.5));
+          c=mix(c,vC*vec3(0.75,1.45,1.3)+vec3(0.01,0.04,0.035),0.5*fino*smoothstep(0.1,0.8,ua));      // onde é fino fica claro e esverdeado
+          c+=vC*vec3(0.25,0.75,0.7)*pow(max(dot(V,-uSol),0.),3.)*0.35;
+          float fr=0.02+0.98*pow(1.-max(dot(N,V),0.),5.);
+          c=mix(c,ceu(reflect(-V,N)),clamp(fr,0.,0.45));                                      // o dorso do rolo reflete o céu: topo redondo e claro
+          c+=uSolCor*pow(max(dot(reflect(-uSol,N),V),0.),700.)*0.1;
+          al=mix(0.985,0.8,smoothstep(0.28,0.85,ua))-0.1*fino;                                  // em cima é a água inteira; caindo ela afina e deixa ver o vulto de quem está lá dentro
+        }
+        vec3 branco=vec3(0.93,0.96,0.98)*(0.74+0.26*max(dot(N,uSol),0.));
+        // branco da água: crista que vinha armando (riscos de espuma no sentido em que a água dobra), colunas grossas, ponta desfiada e onde bate no mar
+        float fRo=0.6*rv(vec2(wx*6.,arco*1.6-uT*1.4))+0.4*rv(vec2(wx*17.,arco*2.8-uT*2.1));
+        float veu=bran*(0.25+0.75*smoothstep(0.34,0.66,fRo))*(1.-smoothstep(0.04,0.4,ua))*(1.-teto);
+        veu=max(veu,0.15*smoothstep(0.55,0.82,ris)*smoothstep(0.1,0.45,ua)*(1.-teto));
+        veu=max(veu,(1.-smoothstep(fl*0.9,fl*1.9+0.02,dT))*0.6*smoothstep(0.3,0.7,r1+0.3*r3)*step(0.004,fl));
+        veu=max(veu,toca*(1.-smoothstep(0.03,0.3,1.-ua))*(0.45+0.55*smoothstep(0.34,0.6,fbm(vec2(wx*1.7,arco*1.7-uT*0.7)))));
+        // perto do surfista (aviso da física do tubo, o mesmo da cortina clássica): a água embranquece em tufos
+        if(uRea.z>0.01){vec2 dr=vec2(wx-uRea.x,(vW.y-uRea.y)*1.25)/uRea.w;float re=uRea.z*exp(-dot(dr,dr)*1.6)*smoothstep(0.25,0.6,0.5*fbm(vec2(wx*3.2,vW.y*2.6+uT*2.4))+0.5*ris+0.22*uRea.z);veu=max(veu,0.92*re);}
+        c=mix(c,branco,clamp(veu,0.,0.97));al=mix(al,1.,clamp(veu,0.,1.));
+        // depois da quebra: o mesmo corpo vira a frente da massa de espuma, com montes, luz em cima e sombra azulada embaixo
+        if(esm>0.01){float n=fbm(vec2(wx*1.25,arco*1.5-uT*0.85)),n2=fbm(vec2(wx*1.25-0.2,arco*1.5-uT*0.85-0.36));
+          float luz=clamp(0.6+(n-n2)*2.1+0.3*N.y-0.34*smoothstep(0.45,1.,u)+0.2*(r1-0.5),0.,1.);
+          vec3 ce=mix(vec3(0.4,0.52,0.65),vec3(0.9,0.94,0.97),smoothstep(0.08,0.8,luz));
+          float m=smoothstep(0.1,0.9,esm*1.5-0.5*n);c=mix(c,ce,m);al=mix(al,1.,m);}
+        c=mix(c,uNeb,smoothstep(uNebP.x,uNebP.y,dist));
+        al*=smoothstep(0.03,0.5,pres);if(al<0.2)discard;
         gl_FragColor=vec4(c,al);
         #include <encodings_fragment>
       }`})}
