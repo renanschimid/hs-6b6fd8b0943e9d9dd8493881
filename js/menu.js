@@ -2,10 +2,10 @@
 // ----- tela de criação
 const TABS={
   'Corpo':[['genero','Categoria','chip',GENEROS,GENEROS.map(g=>g[1])],['skin','Tom de pele','sw',SKINS],['h','Altura','chip',HEIGHTS]],
-  'Rosto':[['eye','Cor dos olhos','sw',EYES],['brow','Sobrancelha','sw',HAIRC],['beard','Barba','chip',BARBAS3D.map(x=>[x[0]]),BARBAS3D.map(x=>x[1])],['beardC','Cor da barba','sw',HAIRC]],
-  'Cabelo':[['hairS','Estilo','chip',CABELOS3D.map(x=>[x[0]]),CABELOS3D.map(x=>x[1])],['hairC','Cor','sw',HAIRC]],
-  'Roupa':[['out','Modelo','chip',OUTFITS.map(n=>[n])],['c1','Cor principal','sw',CLOTH],['c2','Cor do detalhe','sw',CLOTH]],
-  'Prancha':[['board','Modelo','board',BOARDS],['fins','Quilhas','chip',FINS.map(f=>[f.n])],['bc','Pintura','paint',BOARDC]]};
+  'Rosto':[['eye','Cor dos olhos','sw',EYES],['olhar','Olhar','chip',OLHARES.map(n=>[n])],['brow','Sobrancelha','sw',HAIRC],['beard','Barba','chip',BARBAS3D.map(x=>[x[0]]),BARBAS3D.map(x=>x[1])],['beardC','Cor da barba','sw',HAIRC]],
+  'Cabelo':[['hairS','Estilo','chip',CABELOS3D.map(x=>[x[0]]),CABELOS3D.map(x=>x[1])],['hairC','Cor','sw',HAIRC],['mecha','Mechas','chip',MECHAS.map(m=>[m[0]])]],
+  'Roupa':[['out','Modelo','chip',OUTFITS.map(n=>[n])],['c1','Cor principal','sw',CLOTH],['c2','Cor do detalhe','sw',CLOTH],['gorro','Na cabeça','chip',GORROS.map(n=>[n])]],
+  'Prancha':[['board','Modelo','board',BOARDS],['fins','Quilhas','chip',FINS.map(f=>[f.n])],['bc','Pintura','paint',BOARDC],['ades','Adesivo','chip',ADESIVOS.map(n=>[n])]]};
 let tab='Corpo';
 function renderChar(){
   const tb=$('chTabs');tb.innerHTML='';

@@ -9,11 +9,16 @@ const HAIRS=['Careca','Raspado','Fade crespo','Crespo curto','Black power médio
 const CABELOS3D=[['Careca',0],['Raspado',1],['Crespo curto',3],['Fade crespo',2],['Black power médio',4],['Black power grande',15],['Coque afro',21],['Twists',5],['Tranças nagô',6],['Box braids',17],['Dreads médios',7],['Dreads longos',16],['Cacheado médio',12],['Cacheado longo',13],['Liso curto',8],['Topete',18],['Médio pra trás',19],['Liso médio',9],['Ondulado médio',11],['Liso longo',10],['Rabo de cavalo',20],['Coque',14]];
 const BARBAS3D=[['Sem barba',0],['Por fazer',1],['Bigode',2],['Bigode grande',7],['Cavanhaque',3],['Cavanhaque longo',11],['Âncora',8],['Costeletas',9],['Contorno fino',10],['Barba curta',4],['Barba cheia',5],['Barba longa',6]];
 const BEARDS=['Nenhuma','Por fazer','Bigode','Cavanhaque','Barba curta','Barba cheia','Barba longa','Bigode grande','Âncora','Costeletas','Contorno fino','Cavanhaque longo'];
+// mechas no cabelo (CH.mecha): cor que entra em riscos e nas pontas, como cabelo queimado de sol e sal. Olhar (CH.olhar): 1 = pálpebra caída, olho de cansado.
+const MECHAS=[['Sem mechas',null],['Queimado de sol','#b98a4a'],['Loiro','#e2c36b'],['Platinado','#ece0b8']];
+const OLHARES=['Normal','Cansado'];
 const HEIGHTS=[['Bem baixo',0.86],['Baixo',0.93],['Médio',1],['Alto',1.07],['Bem alto',1.14]];
 const BODIES=[['Bem magro',0.72,0.78,0],['Magro',0.86,0.9,0],['Médio',1,1,0],['Definido',1.08,1.12,0],['Forte',1.28,1.32,0],['Gordinho',1.12,1.25,0.6],['Gordo',1.22,1.42,1]];
-const OUTFITS=['Bermuda clássica','Bermuda anos 90','Bermuda moderna','Lycra + bermuda','Long john completo','Long john manga curta','Long john só em cima','Bermuda sol nascente (tributo)'];
+const OUTFITS=['Bermuda clássica','Bermuda anos 90','Bermuda moderna','Lycra + bermuda','Long john completo','Long john manga curta','Long john só em cima','Bermuda sol nascente (tributo)','Boardshort Wavee x Skeleton','Wavee: OG T-shirt','Wavee: Giz T-shirt','Wavee: Wavee crew T-shirt','Wavee: Waveetrip T-shirt'];
+// camisetas da Wavee (modelos 9 a 12): [arquivo da estampa em modelos/wavee-tee-<nome>.png, cor do tecido]. Todas vão com a boardshort.
+const WV_TEE={9:['og','#f9f7fa'],10:['giz','#f9f7fb'],11:['crew','#5d5846'],12:['trip','#f8f6fa']};
 // [fração da perna coberta, folga, cobre tronco, fração do braço coberta]
-const COVER=[[0.5,1,0,0],[0.545,5,0,0],[0.36,0,0,0],[0.5,1,1,0.16],[0.97,0,1,0.96],[0.97,0,1,0.4],[0.5,1,1,0.96],[0.6,4,0,0]];
+const COVER=[[0.5,1,0,0],[0.545,5,0,0],[0.36,0,0,0],[0.5,1,1,0.16],[0.97,0,1,0.96],[0.97,0,1,0.4],[0.5,1,1,0.96],[0.6,4,0,0],[0.53,3,0,0],[0.53,3,1,0.42],[0.53,3,1,0.42],[0.53,3,1,0.42],[0.53,3,1,0.42]];
 const CLOTH=[['#16181d','Preto'],['#3b4450','Grafite'],['#1d2f5e','Marinho'],['#2f6fd6','Azul'],['#1fa3a3','Turquesa'],['#2e8b57','Verde'],['#f2c230','Amarelo'],['#ff8a2a','Laranja'],['#ff5a4e','Coral'],['#c62f3a','Vermelho'],['#ff6fae','Rosa'],['#7a4cc2','Roxo'],['#f4f1ea','Branco'],['#9cff3a','Neon verde'],['#ff3df0','Neon rosa'],['#d8c8a2','Bege']];
 // ----- pranchas (Haole 3D)
 // Atributos de 1 a 10: v velocidade, m manobra, e estabilidade, f flutuação (onda fraca/pequena), a aéreo, t tubo.
@@ -45,16 +50,20 @@ function fisicaPrancha(b,fn){
 // As 8 primeiras não mudam de lugar (saves antigos guardam o índice): cada uma ficou com a cor forte que já tinha. As novas entram no fim.
 const BOARDC=[['#e5463a','#fff4e0','#1b2733'],['#2a66d0','#fff2c4','#ffb547'],['#1b1d22','#ff5a4e','#ff5a4e'],['#f03fd0','#ffe1ec','#2540b8'],['#2e8b57','#f1ffe8','#f2c230'],['#ff8a2a','#16181d','#16181d'],['#b98952','#2b1a12','#2b1a12'],['#7a4cc2','#c9f3ff','#9cff3a'],
   ['#f4f1e8','#16181d','#16181d'],['#f2c230','#fffaf0','#1d2f5e'],['#1fa3a3','#fffaf0','#ff5a4e']];
+// adesivo no bico da prancha (CH.ades): 0 nenhum, 1 Wavee (marca amiga, entra com o logo de verdade)
+const ADESIVOS=['Sem adesivo','Wavee'];
+// o que vai na cabeça (CH.gorro): 0 nada, 1 e 2 os gorrinhos de crochê da Wavee
+const GORROS=['Nada','Gorrin de crochê azul','Gorrin de crochê espiral'];
 // categoria de competição (baterias separadas como no CT real): CH.genero 'm' | 'f'
 const GENEROS=[['Masculino','m'],['Feminino','f']];
-const DEF={genero:'m',skin:3,eye:1,hairS:12,hairC:0,brow:0,beard:0,beardC:0,h:2,body:2,out:3,c1:4,c2:8,board:1,bc:0,fins:0};
+const DEF={genero:'m',skin:3,eye:1,hairS:12,hairC:0,brow:0,beard:0,beardC:0,h:2,body:2,out:3,c1:4,c2:8,board:1,bc:0,fins:0,ades:0,gorro:0,mecha:0,olhar:0};
 let CH=Object.assign({},DEF);
 try{const s=JSON.parse(localStorage.getItem('mareAltaChar')||'null');if(s)Object.assign(CH,s)}catch(e){}
 if(CH.genero!=='f')CH.genero='m';   // saves antigos (sem categoria) = masculino
 // categoria dos rivais (campo genero de rivais.js) usada pelo pickRival de jogo.js; carreira.js tem catJog()/G() próprios
 function catRival(){return CH.genero==='f'?'fem':'masc'}
 function saveChar(){try{localStorage.setItem('mareAltaChar',JSON.stringify(CH))}catch(e){}}
-if(!(CH.board>=0&&CH.board<BOARDS.length))CH.board=1;if(!(CH.fins>=0&&CH.fins<FINS.length))CH.fins=0;
+if(!(CH.ades>=0&&CH.ades<ADESIVOS.length))CH.ades=0;if(!(CH.gorro>=0&&CH.gorro<GORROS.length))CH.gorro=0;if(!(CH.mecha>=0&&CH.mecha<MECHAS.length))CH.mecha=0;if(!(CH.olhar>=0&&CH.olhar<OLHARES.length))CH.olhar=0;if(!(CH.board>=0&&CH.board<BOARDS.length))CH.board=1;if(!(CH.fins>=0&&CH.fins<FINS.length))CH.fins=0;
 const BD=()=>fisicaPrancha(BOARDS[CH.board]||BOARDS[1],FINS[CH.fins|0]||FINS[0]);
 function shade(h,a){const n=parseInt(h.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const m=a<0?0:255,k=Math.abs(a);r=Math.round(r+(m-r)*k);g=Math.round(g+(m-g)*k);b=Math.round(b+(m-b)*k);return'rgb('+r+','+g+','+b+')'}
 

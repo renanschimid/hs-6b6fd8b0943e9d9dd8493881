@@ -112,8 +112,9 @@ function rider(crouch,lean,turn,armsUp,feet){
   const sk=SKINS[CH.skin][0],skD=tone(sk,-0.12),skB=tone(sk,-0.2),skBD=tone(sk,-0.3),ln=tone(sk,-0.32),lnB=tone(sk,-0.4);
   // cores muito escuras ficam um pouco mais claras para os detalhes aparecerem
   const lift=c=>{const n=parseInt(c.slice(1),16),l=(0.3*(n>>16)+0.59*(n>>8&255)+0.11*(n&255))/255;return l<0.2?tone(c,0.13*(1-l/0.2)):c};
-  const c1=lift(CLOTH[CH.c1][0]),c2=lift(CLOTH[CH.c2][0]);
-  const O=CH.out,slv=COVER[O][3];
+  // boneco 2D de reserva: a boardshort da Wavee (modelo 8) usa o corte da bermuda clássica, em preto e branco
+  const wv8=CH.out>=8,c1=lift(wv8?'#16181d':CLOTH[CH.c1][0]),c2=lift(wv8?'#f4f1ea':CLOTH[CH.c2][0]);
+  const O=wv8?0:CH.out,slv=COVER[O][3];
   const sepTop=O===3||O===6;
   const shortsC=sepTop?c2:c1,shortsD=sepTop?c1:c2,topC=c1;
   const hasShorts=O<4||O===6,suitLegs=O===4||O===5,hasTop=O>=3,suit=O>=4;

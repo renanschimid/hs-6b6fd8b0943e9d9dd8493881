@@ -102,15 +102,16 @@ PC.entra=function(ini){
   P={x:PC.x0,y:TROUGH+1,th:0,s:0,state:'espera',rem:0,vx:0,vy:0,spin:0,arc:0,rel:0,top:0,tr:0,wt:0,why:'',trail:[],h:0,fim:0,wTipo:'',arT:0,tuboT:0,flo:0,cut:0};
   arm={bottom:null,lip:null,cut:null,tube:0,float:0};
   if(typeof cena3dNovaOnda==='function')cena3dNovaOnda();PC.hm=0;
-  pcCls(true);pcAnelFim();updHud();hudMar();pcNotas();pcDica()};
+  pcCls(true);pcAnelFim();updHud();hudMar();pcNotas();pcDica();if(typeof hkModo==='function')hkModo()};
 // a vez acabou de verdade (ele ficou em pé): nota no canto e de volta pro pico, com a mesma onda ainda lá
 PC.fimDaVez=function(why){const n=judge(),nota=sum<0.01?0:mediaWSL(n);
   heat.scores.push(+nota.toFixed(2));if(heat.riv)heat.riv.vistas=Math.min(3,heat.scores.length);save();
   const fim=!LIVRE.on&&heat.scores.length>=3;heat.wave=fim?2:heat.scores.length;const dq=fell?Object.keys(DICA_QUEDA).find(k=>why.includes(k)):null;
+  if(typeof HK!=='undefined')HK.emit('fimDaVez',{nota:+nota.toFixed(2),motivo:why,notas:n,caiu:fell});   // antes de voltar pro pico: P, man e ride ainda são os da onda
   pcVolta();pop(nota.toFixed(2),why+(dq?'. '+DICA_QUEDA[dq]:''));$('pop').classList.add('nota');popT=2.2*TS;pcDica();
   if(fim)PC.fim=1.7*TS};
 // não chegou a ficar em pé (levantou cedo demais, deixou passar, desistiu, a espuma chegou antes): não conta como onda
-PC.perdeu=function(why){pcVolta();if(!why){popT=0;$('pop').style.opacity=0;pcDica()}else{pop('Sem onda',why);$('pop').classList.remove('nota');popT=1.9*TS;pcDica()}};
+PC.perdeu=function(why){if(typeof HK!=='undefined')HK.emit('vezPerdida',{motivo:why||''});pcVolta();if(!why){popT=0;$('pop').style.opacity=0;pcDica()}else{pop('Sem onda',why);$('pop').classList.remove('nota');popT=1.9*TS;pcDica()}};
 PC.desiste=function(){if(typeof PAUSA!=='undefined'&&PAUSA.on)return;if(mode==='play'&&!PC.auto&&P&&P.state==='remada'&&!P.perde&&P.rem<REM_OK[0])PC.perdeu('')};
 function pcVolta(){const o=MAR.atual,cam=C3.cam,M=C3.ok?{k:0,T:PCK.VOLTA_T,p0:cam.position.clone(),q0:cam.quaternion.clone(),f0:cam.fov}:null,X=o?o.xp+MAR.lado*camX:0;
   PC.entra();
@@ -133,7 +134,8 @@ PC.sair=function(){const livre=LIVRE.on;PC.sai();if(livre){abrirLivre();return}
 PC.pedeSair=function(){};
 
 // ----- relógio da tela do pico (o laço do menu.js chama com segundos de jogo)
-PC.tick=function(dt){t+=dt;MAR.tick(dt);P.x=camX=PC.x0;
+PC.tick=function(dt){pcTick(dt);if(typeof HK!=='undefined')HK.emit('quadro',{dt,modo:mode});if(typeof hkModo==='function')hkModo()};
+function pcTick(dt){t+=dt;MAR.tick(dt);P.x=camX=PC.x0;
   if(popT>0){popT-=dt;if(popT<=0){$('pop').style.opacity=0;pcDica()}}
   if(PC.fim>0){PC.fim-=dt;if(PC.fim<=0){PC.fim=0;mode='result';pcCls(false);finishHeat()}return}
   if(PC.res){const o=MAR.ondas.find(q=>q.id===PC.res.id);if(!o)PC.res=null;
