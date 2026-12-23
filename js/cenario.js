@@ -232,7 +232,13 @@ const VYf=()=>VY*(WV.form===undefined?1:WV.form);
 function escalaOnda(){const k=typeof WV!=='undefined'&&WV&&WV.altK>1?Math.pow(WV.altK,0.55):1,h0=FACE*GM*VY0,h=h0*k,hv=Math.min(8.6,h<=6.4?h:6.4+(h-6.4)*0.38);VY=VY0*Math.max(1,hv/h0);return VY}
 // afunda(x): no trecho que vai quebrar (seção armando), a linha da crista desce um pouco, como a água sendo puxada antes de o lip jogar. Só no desenho: a parede inteira encolhe junto ali.
 function afunda(x){if(typeof SEC==='undefined'||!SEC||x<=SEC.x0||x>=SEC.x1)return 1;return 1-(SEC.kind==='close'?0.07:0.03)*clamp(SEC.k,0,1)*Math.pow(Math.sin(Math.PI*(x-SEC.x0)/(SEC.x1-SEC.x0)),0.7)}
-function hFace(x,x0,x1){const d=x-curlX;let h=(TROUGH-lipY(x))*GM*VYf()*afunda(x);
+// dOnda(x) (rodada 3B): distância até a frente da quebra MAIS PERTO, contando os dois lados do pico. Positiva = parede que ainda não quebrou (de um lado ou do outro), negativa = espuma.
+// A física só conhece o lado dele (x - curlX); aqui o desenho mostra também o outro ombro, que começa em x negativo. C3.outra = frente do outro lado (lida uma vez por quadro).
+function dOnda(x){const d=x-curlX;return C3.outra===undefined?d:Math.max(d,-x-C3.outra)}
+// fimOnda(x): a onda acaba de verdade: depois do fim de cada ombro ela desce até o nível do mar. O começo da descida fica adiante de onde ele ainda pode estar surfando
+function fimOnda(x){const o=WV.onda;if(!o||!WV.L)return 1;const a=o.lados[-MAR.lado],F=FACE;return(1-sstep(WV.L+F*2.2,WV.L+F*5.5,x))*(1-sstep(a.L,a.L+F*2.5,-x))}
+function hFace(x,x0,x1){const d=dOnda(x);let h=(TROUGH-lipY(x))*GM*VYf()*afunda(x)*fimOnda(x);
+  if(d>0&&x<0)h*=1-0.42*clamp((d-300)/(1150*WV.taper),0,1);   // o outro ombro também abaixa com a distância
   h*=lerp(1,0.42,sstep(0,380,-d));                    // atrás da crista a onda já quebrou: espuma baixa
   h*=sstep(x0,x0+260,x)*sstep(x1,x1-700,x);return Math.max(h,0.02)}
 // perfil (y, z) da face num x: v = 0 no pé, 1 no lip. Lip que joga (thr) deixa o topo vertical/pra frente (onda oca).
@@ -241,7 +247,9 @@ function perfil(hm,thr,v,o){const s=lerp(0.72,0.34,clamp(thr,0,1)),c=s*(0.22+0.4
   o.y=hm*v;o.z=-hm*(s*(0.55*v+0.45*Math.pow(v,0.55))*1.05-c*Math.pow(v,3.2));return o}
 const _o={y:0,z:0},_o2={y:0,z:0};
 // ponto da face pra coordenadas da física: x, altura acima do pé (unidades do jogo), z extra (unid.) → mundo
-function faceMundo(x,h,zx,out){const x0=camX-900,x1=camX+3200,hm=hFace(x,x0,x1),thr=throwAt(x)*(x-curlX<-40?0:1),hu=h*GM*(h<0?VY:VYf()*afunda(x));
+// janIni: começo da janela da onda (atrás dele). Enquanto ele rema e a onda ainda está longe, a tela mostra mais mar pros lados, então a janela abre (rodada 3B)
+function janIni(){return camX-900+Math.min(0,C3.ondaZ||0)*80}
+function faceMundo(x,h,zx,out){const x0=janIni(),x1=camX+3200,hm=hFace(x,x0,x1),thr=throwAt(x)*(x-curlX<-40?0:1),hu=h*GM*(h<0?VY:VYf()*afunda(x));
   if(hu<0){out.set(MIR*(x-camX)*GM*XS,0,-hu*1.6+(zx||0)*GM);return out}   // no flat, na frente da onda
   if(hu<=hm){perfil(hm,thr,clamp(hu/hm,0,1),_o);out.set(MIR*(x-camX)*GM*XS,_o.y,_o.z+(zx||0)*GM)}
   else{perfil(hm,thr,1,_o);out.set(MIR*(x-camX)*GM*XS,hu,_o.z+(zx||0)*GM+(hu-hm)*0.35)}
@@ -256,7 +264,11 @@ function corAgua(v,fo,thr,out){const p=C3.pal,k=Math.min(clamp(v,0,1)*(p.length-
 const PE_MAR=0.82;
 function montaOnda(){
   escalaOnda();if(!C3.leq)montaLeque();
-  const NX=C3.NX,NB=C3.NB,NF=C3.NF,NP=C3.NP,NY=C3.NY,NC=C3.NC,KR=7,x0=camX-900,x1=camX+3200;
+  {const o=WV.onda,f=o&&o===MAR.atual?o.frenteLocal(-MAR.lado):undefined;C3.outra=f===undefined?undefined:f<0?-300:f}
+  // ondaZ (rodada 3B): enquanto ele rema, a onda ainda vem vindo do mar por trás dele (negativo = metros que faltam). Só desenho: a folha inteira é empurrada pra trás e chega junto com a hora do toque
+  {const m=P.rem||0;C3.ondaZ=P.state==='remada'?(P.perde&&m>REM_C?(C3.ondaZ||0)+(C3.dtA||0.016)*5:Math.min(0,(m-REM_C)*REM_T*MAR_MPS)):0;
+    for(const q of[C3.faceM,C3.cortM,C3.sprM,C3.bolP.obj,C3.pluP.obj,C3.pluL,C3.nevP.obj])q.position.z=C3.ondaZ}
+  const NX=C3.NX,NB=C3.NB,NF=C3.NF,NP=C3.NP,NY=C3.NY,NC=C3.NC,KR=7,x0=janIni(),x1=camX+3200;
   const pa=C3.face.attributes.position.array,ca=C3.face.attributes.color.array,pc=C3.cort.attributes.position.array,cc=C3.cort.attributes.color.array;
   const col=C3.col||(C3.col=new THREE.Color()),branco=C3.branco||(C3.branco=new THREE.Color(0xf4fbff).convertSRGBToLinear()),uv=C3.face.attributes.uv.array,fa=C3.face.attributes.aFoam.array,am=C3.face.attributes.aMar.array,fc=C3.cort.attributes.aFoam.array;
   // nasc: a espuma, a cortina e o lip jogando nascem aos poucos (uns 0,8 s), não de uma vez no drop: a cortina cresce de cima pra baixo
@@ -278,14 +290,14 @@ function montaOnda(){
     tb[i]=c*hol*nasc}
   for(let i=0;i<NX;i++){let s=0;for(let q=-4;q<=4;q++)s+=tb[clamp(i+q,0,NX-1)]*(5-Math.abs(q));tc[i]=Math.max(tb[i],s/25)}
   for(let i=0;i<NX;i++){
-    const x=x0+(x1-x0)*i/(NX-1),X=MIR*(x-camX)*GM*XS,d=x-curlX,hm=hFace(x,x0,x1),thr0=throwAt(x),thr=(d<-40?0:thr0)*nasc,fim=1-sstep(x0,x0+260,x)*sstep(x1,x1-700,x);
+    const x=x0+(x1-x0)*i/(NX-1),X=MIR*(x-camX)*GM*XS,d=dOnda(x),hm=hFace(x,x0,x1),thr0=throwAt(x),thr=(d<-40?0:thr0)*nasc,fim=1-sstep(x0,x0+260,x)*sstep(x1,x1-700,x)*sstep(0,0.35,fimOnda(x));
     // seção que vai fechar: sk = aviso cedo (crista penteando), sa = quanto já armou neste ponto (cresce do meio pras pontas)
     const emS=typeof SEC!=='undefined'&&SEC&&x>SEC.x0-40&&x<SEC.x1+40,sk=emS?Math.min(1,SEC.k*4.5)*clamp((x-SEC.x0+40)/60,0,1)*clamp((SEC.x1+40-x)/60,0,1):0;
     const sino=emS?Math.pow(Math.max(0,Math.sin(Math.PI*clamp((x-SEC.x0)/(SEC.x1-SEC.x0),0,1))),0.7):1,sa=emS?SEC.k*sino:0,soSec=emS?sstep(tzC*1.2,tzC*1.6,d):0;
     // arm: quanto o lip está armando neste ponto (0 = crista calma, azul e limpa; 1 = quebrando). É ele que embranquece e engrossa a crista:
     // na seção começa no meio e cresce pros lados; à frente do pico vai crescendo conforme a quebra chega
     const armS=emS?clamp(SEC.k*1.2-0.4*(1-sino),0,1)*clamp((x-SEC.x0+40)/60,0,1)*clamp((SEC.x1+40-x)/60,0,1)*(SEC.kind==='close'?1:0.35):0;
-    const arm=Math.max(armS,(d<=0?1:Math.pow(sstep(0.12,0.7,tq[i]),1.5))*nasc)*(1-fim),armF=arm*(1-0.85*sstep(0.02,0.3,tc[i]));   // armF: onde o lençol já cai, o branco do lip virou a água que cai (a faixa branca da parede some atrás dele)
+    const arm=Math.max(armS,(d<=0?1:Math.max(Math.pow(sstep(0.12,0.7,tq[i]),1.5),x<curlX?0.8*sstep(260,0,d):0))*nasc)*(1-fim),armF=arm*(1-0.85*sstep(0.02,0.3,tc[i]));   // armF: onde o lençol já cai, o branco do lip virou a água que cai (a faixa branca da parede some atrás dele)
     const foB=sstep(20,-110,d),vF=1-1.3*nasc*nasc,fo=foB*nasc,rug=0.012*Math.sin(x*0.07+t*3)+0.008*Math.sin(x*0.13-t*2.3),esp=fo*0.3*hm*(0.5+0.5*Math.sin(x*0.045+t*1.6)*Math.sin(x*0.019-t*0.9+1.3));   // rodada 3: relevo da espuma em MONTES largos e lentos (era um dente a cada 70 cm, tremendo)
     perfil(hm,thr,1,_o2);const zL=_o2.z;
     let j=0;   // o uv.x da folha leva o arm (quanto o lip está armando): o shader usa pra pintar o lip de branco
@@ -303,7 +315,7 @@ function montaOnda(){
     const zCai=zL+Lz*wm*(1+0.18*wm),lCai=Math.max(1.3,0.42*hm),latB=d<0?sstep(-150,-10,d):1;   // latB: atrás do pico o lençol vai rareando em fios até sumir na espuma (sem beirada reta)   // onde a cortina cai na água da frente: ali fica uma faixa de espuma
     const irr=0.35+0.65*Math.pow(0.5+0.5*Math.sin(x*0.083+t*1.7)*Math.sin(x*0.031-t*1.1+2),1.3);   // a espuma do respingo é irregular ao longo da onda, não uma placa
     // água da frente: do pé até a praia (com espuma que sobra atrás da crista)
-    for(let k=0;k<NP;k++,j++){const w=Math.pow((k+1)/NP,2),o=(j*NX+i)*3,z=w*48;   // linhas mais juntas perto do pé (a mistura de cor e a espuma da cortina ficam ali)
+    for(let k=0;k<NP;k++,j++){const w=Math.pow((k+1)/NP,2),o=(j*NX+i)*3,z=w*(48-Math.min(0,C3.ondaZ||0));   // linhas mais juntas perto do pé (a mistura de cor e a espuma da cortina ficam ali)
       pa[o]=X;pa[o+1]=-0.02-0.012*w;pa[o+2]=z+0.05*hm;uv[(j*NX+i)*2]=arm;uv[(j*NX+i)*2+1]=0.001;
       corAgua(0.05*(1-w),Math.min(1,fo*nasc*1.15)*Math.max(0,1-w*7)+(d>0?toca*0.45*irr*Math.pow(Math.max(0,1-Math.abs(z+0.05*hm-zCai)/lCai),1.6):0),0,col);{const m=Math.max(PE_MAR+(1-PE_MAR)*sstep(0,0.1,w),fim);col.lerp(C3.marCor,m);am[o/3]=m}ca[o]=col.r;ca[o+1]=col.g;ca[o+2]=col.b;fa[o/3]=C3._f}
     // cortina: o lip jogando pra frente e pra baixo (só perto da crista e nas seções que fecham)
@@ -1064,6 +1076,7 @@ function poseSurfista(){
   _Z.crossVectors(_F,_N);
   _M.makeBasis(_F,_N,_Z);C3.surf.quaternion.setFromRotationMatrix(_M);
   C3.surf.position.copy(_a).addScaledVector(_N,0.02);C3.surf.position.y+=0.06*kr;
+  if(rem&&C3.ondaZ)C3.surf.position.y=lerp(C3.surf.position.y,0.06,sstep(0,1,Math.abs(C3.ondaZ)/Math.max(1.5,FACE*GM*VY*0.9)));   // a onda ainda não chegou (ou já passou): ele está na água lisa
   animaSurfista(air);
 }
 // ----- remada e levantada (pop-up) do atleta 3D, pensadas no espaço da prancha: X pro bico, Y pra cima, Z pra borda do lado do peito.
@@ -1515,9 +1528,10 @@ function draw(){
   medeQuali();
   if(!C3.pal)cena3dNovaOnda();
   const now=performance.now(),dt=Math.min(0.05,(now-(_tPrev||now))/1000);_tPrev=now;
-  montaSurfista();montaOnda();C3.dtA=dt;poseSurfista();camera(dt);particulas(dt);rastroEspuma(dt);mexeMar();
+  if(PC.on&&PC.desenha){montaSurfista();C3.dtA=dt;PC.desenha(dt);posRender(C3.R,C3.S,C3.cam);return}   // tela do pico (pico.js)
+  montaSurfista();montaOnda();C3.dtA=dt;poseSurfista();camera(dt);if(PC.mistura)PC.mistura(dt);particulas(dt);rastroEspuma(dt);mexeMar();
   posRender(C3.R,C3.S,C3.cam);
-  _a.copy(C3.surf.position).project(C3.cam);C3.tela={x:(_a.x+1)/2*innerWidth,y:(1-_a.y)/2*innerHeight};
+  _a.copy(C3.surf.position).project(C3.cam);C3.tela={x:(_a.x+1)/2*innerWidth,y:(1-_a.y)/2*innerHeight};if(PC.anelPos)PC.anelPos();
 }
 
 // ===== BUSTO DE FALA E BONECO DE APRESENTAÇÃO (Agente M: design de personagem) =====

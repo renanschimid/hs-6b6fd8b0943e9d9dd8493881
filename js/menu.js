@@ -72,7 +72,7 @@ function lvAtualiza(){const p=lvPico(),id=p?p.id:'';if(!p)LIVRE.pico=null;
   const s=$('bLvStorm');s.textContent='Tempestade: '+(LIVRE.storm?'ligada':'desligada');s.setAttribute('aria-pressed',LIVRE.storm);s.classList.toggle('lig',LIVRE.storm);
   $('lvNome').textContent=p?p.nome:'Onda padrão';
   $('lvPais').textContent=p?[p.local,p.pais].filter(Boolean).join(' · '):'A onda de 6 pés do treino';$('lvInfo').textContent=lvDesc(p);
-  $('lvNota').textContent=pool?'Piscina: a onda é sempre igual.':LIVRE.storm?'Onda perfeita: grande, oca, limpa, sem fechar.':LIVRE.mar<0?'Mar sorteado a cada onda.':''}
+  $('lvNota').textContent=pool?'Piscina: a onda é sempre igual.':LIVRE.storm?'Onda perfeita: grande, oca, limpa, sem fechar.':LIVRE.mar<0?'Mar sorteado a cada sessão.':''}
 function abrirLivre(){renderLivre();show('cLivre');const b=$('lvLista').querySelector('.opt[aria-pressed=true]')||$('bLvGo');b.focus({preventScroll:true});b.scrollIntoView({block:'center'})}
 $('bLivre').addEventListener('click',abrirLivre);
 $('bLvStorm').addEventListener('click',()=>{LIVRE.storm=!LIVRE.storm;livreSalva();lvAtualiza()});
@@ -105,7 +105,7 @@ function navPad(dx,dy){
 let last=performance.now();
 function loop(now){
   const dt=Math.min(0.033,(now-last)/1000);last=now;pollPad();
-  if(mode==='play')update(dt*TS);else{t+=dt*0.5;curlX+=0}
+  if(mode==='play')update(dt*TS);else if(mode==='pico')PC.tick(dt*TS);else{t+=dt*0.5;curlX+=0}
   if(!P){P={x:300,y:TROUGH-60,th:0.3,s:0,state:'ride',tr:0,vx:0,vy:0};camX=0;curlX=-200}
   draw();if($('cChar').classList.contains('on'))drawPreview(pcv);if($('cStart').classList.contains('on'))drawPreview(mcv);if(typeof mapaTick==='function'&&$('cMapa').classList.contains('on'))mapaTick(dt);if(typeof carreiraTick==='function')carreiraTick(dt);
   requestAnimationFrame(loop);

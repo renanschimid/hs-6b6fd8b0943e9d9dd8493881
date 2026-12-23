@@ -587,6 +587,38 @@ body.jogando #sx.on{display:none}   /* setinha "vai fechar" desligada a pedido d
   #cWave .big{font-size:38px}#cWave .notes span{font-size:18px;padding:3px 0 5px}#cWave .box{padding:10px 16px}#wCrit .crit{gap:0}#wList{max-height:calc(var(--vh)*100 - 132px)}
 }
 html,body{overscroll-behavior:none}#c{touch-action:none}body.jogando{touch-action:none;user-select:none;-webkit-user-select:none}
+/* ----- tela do pico e anel do drop (rodada 3B, pico.js) */
+body.nopico #vc,body.nopico #vx,body.nopico #gi,body.nopico #hud div:has(#hT),body.nopico #hud div:has(#hP){visibility:hidden!important}
+body.nopico #hud div:has(#hP){display:none}body.remando #gi{visibility:hidden!important}
+#pcDica,#pcNotas,#bPcSair{display:none}
+body.jogando.nopico #pcDica.on,body.jogando.nopico #pcNotas.on{display:flex}
+#pcDica{position:fixed;left:0;right:0;top:max(13%,48px);flex-direction:column;align-items:center;gap:4px;pointer-events:none;color:var(--es);font:800 clamp(14px,2vw,18px)/1.15 var(--info);letter-spacing:.02em;text-align:center;text-shadow:0 1px 0 rgba(13,13,15,.75),0 0 6px rgba(13,13,15,.55)}
+#pcDica small{font:700 12px/1.2 var(--info);opacity:.85}
+#pcNotas{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));gap:9px;align-items:baseline;pointer-events:none;color:var(--es);font:700 14px/1 var(--info);font-variant-numeric:tabular-nums;text-shadow:0 1px 0 rgba(13,13,15,.75),0 0 5px rgba(13,13,15,.5)}
+#pcNotas i{font:800 11px/1 var(--info);font-style:normal;letter-spacing:.04em;opacity:.8}#pcNotas b.m{color:var(--am)}
+#bPcSair,#bDesiste{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:auto;min-width:44px;min-height:44px;margin:0;padding:0 14px;background:rgba(13,13,15,.34);color:var(--es);border:2px solid rgba(237,230,214,.5);border-radius:22px;box-shadow:none;transform:none;font:800 13px/1 var(--info);letter-spacing:.02em;text-transform:none;z-index:4}
+#bPcSair::after,#bDesiste::after{content:none!important}
+body.jogando.nopico #bPcSair{display:block}
+#bDesiste{display:none}body.jogando #bDesiste.on{display:block}
+#pop.nota{font:400 clamp(30px,4.6vw,46px)/1 var(--grito);letter-spacing:.01em}#pop.nota small{font:700 13px/1.25 var(--info);margin-top:4px}
+#pcMira{position:fixed;left:0;top:0;display:none;pointer-events:none;color:var(--am)}body.jogando.nopico #pcMira.on{display:block}
+#pcMira i{position:absolute;left:-15px;top:-15px;width:30px;height:30px;border:3px solid currentColor;border-radius:50%;box-shadow:0 0 0 1.5px rgba(13,13,15,.55),inset 0 0 0 1.5px rgba(13,13,15,.4)}
+#pcMira i::after{content:'';position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:currentColor}
+#pcMira b{position:absolute;left:0;bottom:22px;transform:translateX(-50%);white-space:nowrap;font:800 13px/1 var(--info);color:var(--es);text-shadow:0 1px 0 rgba(13,13,15,.8),0 0 5px rgba(13,13,15,.6)}
+#pcMira.mau{color:var(--vm)}
+#pcNao{position:fixed;width:46px;height:46px;margin:-23px;border:5px solid var(--vm);border-radius:50%;opacity:0;pointer-events:none;box-shadow:0 0 0 1.5px rgba(13,13,15,.35)}
+#pcNao::after{content:'';position:absolute;left:0;right:0;top:50%;height:5px;margin-top:-2.5px;background:var(--vm);transform:rotate(45deg)}
+#pcNao.on{animation:pcNao .5s ease-out}@keyframes pcNao{0%{opacity:0;scale:1.25}18%{opacity:1;scale:1}70%{opacity:1}100%{opacity:0}}
+#anel{position:fixed;left:0;top:0;width:32vh;height:32vh;display:none;pointer-events:none;--c:rgba(237,230,214,.95)}body.jogando #anel.on{display:block}
+#anel svg{width:100%;height:100%;display:block;overflow:visible}
+#anel circle{fill:none;stroke-width:5;transform-origin:60px 60px;transform:rotate(135deg)}
+#anB0{stroke:rgba(13,13,15,.3);stroke-width:9!important}#anB{stroke:rgba(150,205,240,.5)}#anZ{stroke:var(--vz);stroke-width:9!important}
+#anP{transform-origin:60px 60px}#anP line{stroke:var(--es);stroke-width:5;stroke-linecap:round;paint-order:stroke}
+#anel b{position:absolute;left:50%;top:86%;transform:translateX(-50%);white-space:nowrap;font:800 clamp(14px,2vw,18px)/1 var(--info);color:var(--es);text-shadow:0 1px 0 rgba(13,13,15,.8),0 0 6px rgba(13,13,15,.6)}
+#anel[data-fase=prepara] b{color:var(--am)}#anel[data-fase=agora] b,#anel.bom b{color:var(--vz);font-size:clamp(20px,3vw,28px)}#anel[data-fase=agora] #anZ{stroke-width:13!important}
+#anel.res svg{opacity:.35}#anel.res b{font-size:clamp(20px,3vw,28px)}#anel.meio b{color:var(--am)}#anel.ruim b{color:#ff8a7e}
+#anel.calma svg{animation:anCal .3s}@keyframes anCal{25%{translate:-5px 0}75%{translate:5px 0}}
+@media (prefers-reduced-motion:reduce){#anel.calma svg{animation:none}#pcNao.on{animation-duration:.5s}}
 #rem{position:fixed;left:50%;bottom:13%;transform:translateX(-50%) rotate(-1.5deg);display:none;flex-direction:column;align-items:center;gap:6px;pointer-events:none;width:min(420px,80vw)}
 #rem.on{display:flex}
 #rem b{font:400 34px/1 var(--grito);text-transform:uppercase;color:var(--es);text-shadow:-2px -2px 0 var(--nk),2px -2px 0 var(--nk),-2px 2px 0 var(--nk),2px 2px 0 var(--nk),5px 5px 0 var(--rs)}
@@ -673,6 +705,13 @@ body.storm button.storm:focus{background:var(--foc);color:var(--nk)}
 <div id="pop"></div>
 <div id="carrega">Preparando a onda...</div>
 <div id="rem"><b id="remT">Rema...</b><div class="remBar"><i class="remOk"></i><i id="remM"></i></div><small><span class="soDedo">toque na tela</span><span class="soTecla">aperte espaço (ou clique)</span><span class="soPad"> ou <span class="xb a">A</span></span> com o marcador na faixa amarela</small></div>
+<div id="pcDica"><span>Toque na onda pra surfar</span><small class="soTecla">setas escolhem o ponto, espaço confirma</small></div>
+<div id="pcNotas"></div>
+<div id="pcMira"><i></i><b id="pcMiraT"></b></div>
+<div id="pcNao"></div>
+<div id="anel"><svg viewBox="0 0 120 120" aria-hidden="true"><circle id="anB0" cx="60" cy="60" r="52" stroke-dasharray="245.04 326.73"/><circle id="anB" cx="60" cy="60" r="52" stroke-dasharray="245.04 326.73"/><circle id="anZ" cx="60" cy="60" r="52"/><g id="anP"><line x1="105" y1="60" x2="119" y2="60"/></g></svg><b id="anT">Espera a onda</b></div>
+<button id="bDesiste" type="button">Desistir</button>
+<button id="bPcSair" type="button">Sair</button>
 <div id="spd"><i id="spdI"></i></div>
 <div id="pad">Controle Xbox conectado</div>
 
@@ -720,7 +759,8 @@ body.storm button.storm:focus{background:var(--foc);color:var(--nk)}
   <h2>Como jogar</h2>
   <div class="hTxt">
   <ul>
-    <li><b>Dropar:</b> toque na tela (ou espaço / <span class="xb a">A</span>) quando o marcador estiver na faixa amarela.</li>
+    <li><b>Escolher a onda:</b> toque na onda, no ponto onde quer entrar (arraste pra olhar pros lados). Longe da espuma a onda dura mais; colado nela é mais difícil. Teclado e controle: setas escolhem, espaço ou <span class="xb a">A</span> confirma.</li>
+    <li><b>Dropar:</b> toque (ou espaço / <span class="xb a">A</span>) quando o ponteiro do anel chegar na faixa verde.</li>
     <li><b>Virar:</b> deslize o dedo em qualquer lugar da tela. <b>Pra baixo a prancha sobe a onda, pra cima ela desce</b> (dá pra inverter no botão aqui embaixo). Quanto mais longe você desliza, mais fechada a curva. Soltou, ela segue reto.</li>
     <li><b>Teclado:</b> ↑ ou W sobe, ↓ ou S desce. <b>Controle:</b> analógico <span class="xb sh">L</span> pra cima e pra baixo.</li>
     <li><b>Aéreo:</b> pegue velocidade embaixo, suba reto e passe do lip. No ar, o mesmo controle gira a prancha: solte e deslize de novo pra girar. Solte antes de cair que ela se endireita.</li>
@@ -909,6 +949,7 @@ body.mFala #mCv,body.mFala #chCv,body.mPers #mCv,body.mPers #chCv{display:none}
 <script src="js/pos.js"></script>
 <script src="js/jogo.js"></script>
 <script src="js/cenario.js"></script>
+<script src="js/pico.js"></script>
 <script src="js/picos.js"></script>
 <script src="js/rivais.js"></script>
 <script src="js/elenco.js"></script>

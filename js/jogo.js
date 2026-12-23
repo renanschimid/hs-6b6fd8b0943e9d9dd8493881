@@ -86,6 +86,10 @@ const SEC_CFG={ // seções: 'close' = trecho que fecha rápido (tem que correr)
   beach:{kind:'close',gap:[4.5,8],len:[240,460],sm:[1.2,1.3]},
   reef:{kind:'close',gap:[8,13],len:[170,300],sm:[1.15,1.25]},
   point:{kind:'wall',gap:[5.5,8.5],len:[360,620],sm:[1.06,1.14]}};
+// ----- tela do pico (rodada 3B): o desenho, o toque e o anel ficam em pico.js. PC.on = a tela do pico está sendo desenhada (mode 'pico').
+// PC.auto = caminho programático, SEM a tela do pico: startHeat e startLivre já escolhem a onda e o ponto sozinhos (newWave) e endWave abre o cartão de resultado antigo.
+// É o que os medidores sem tela (simular.js) e as cenas de foto antigas (t.html) usam. No jogo de verdade pico.js põe PC.auto=false.
+const PC={on:false,auto:true};
 let WV={ft:6,tipo:'beach',fundo:null,agua:null,pool:false,lado:'Direita',nome:'',curlV:CURL_V,push:1,maxK:1,
   throwK:1,tubeK:1,tubeZ:85,taper:1,wob:6,len:WAVE_T,bonus:1,cap:10,wipeK:0.85,wipeT:1.6,eat:-25,sec:null,hollow:1,mar:MARES[1],storm:false};
 // SEC: a seção DESTE lado da onda que está armando agora (null se nenhuma); é um dos objetos da lista fixa da onda (WV.secs). secNext: só um gancho de teste das cenas antigas (ver update).
@@ -269,16 +273,17 @@ Onda.prototype.frenteDir=function(tm){return this.xp+Math.max(0,this.frenteLocal
 Onda.prototype.frenteEsq=function(tm){return this.xp-Math.max(0,this.frenteLocal(-1,tm))};
 // altura da onda pelo relógio dela: baixa no horizonte, cresce ao chegar na bancada e está inteira logo depois de chegar. A curva é a que o medidor da remada desenhava, só que agora quem manda é o tempo.
 Onda.prototype.forma=function(tm){const u=(tm===undefined?MAR.t:tm)-this.t0,m=REM_C+(u-this.ta)/REM_T;
-  if(m<=0)return lerp(0.04,0.14,Math.pow(clamp(u/(this.ta-REM_C*REM_T),0,1),2));
-  const c=clamp(0.14+0.95*Math.pow(m,1.45),0.14,1);return m>REM_C?Math.max(c,Math.min(1,0.14+0.95*Math.pow(REM_C,1.45)+(m-REM_C)*REM_T*0.9)):c};
+  // rodada 3B: ao longe ela já é uma linha que se vê (10% da altura no horizonte, uns 34% seis segundos antes de chegar), porque agora o jogador escolhe a onda de longe
+  const c=clamp(0.14+0.95*Math.pow(Math.max(0,m),1.45),lerp(0.1,0.5,Math.pow(clamp(u/this.ta,0,1),2.2)),1);return m>REM_C?Math.max(c,Math.min(1,0.14+0.95*Math.pow(REM_C,1.45)+(m-REM_C)*REM_T*0.9)):c};
 Onda.prototype.atualiza=function(tm){const u=tm-this.t0;this.dist=(this.ta-u)*MAR_MPS;this.chega=(this.ta-u)/TS;
   this.fase=u<this.ta-12*TS?'longe':u<this.tq?'chegando':u<this.tFim?'quebrando':u<this.tFim+5?'espuma':'passou';
   for(const q of this.secoes){q.k=clamp((u-q.ta)/SEC_ARMA,0,1);q.tq=Math.max(0,u-q.ta-SEC_ARMA)}};
 function marChave(){const sp=curPico(),m=sp&&sp.piscina?MARES[2]:marAtual();return[sp?sp.id:'',sp?sp.tipo:'',sp?sp.lado:'',sp?String(sp.tamanho):'',sp?sp.forca:'',sp?sp.tubo:'',sp?sp.velocidade:'',m.id].join('|')}
 const MAR={t:0,ondas:[],atual:null,lado:1,chave:null,semente:0,fixa:0,k:0,a0:0,itv:14*TS,grade:[],n:0,pool:false,_rg:null,
-  reinicia(sem){const sp=curPico(),m=sp&&sp.piscina?MARES[2]:marAtual(),tz=sp&&Array.isArray(sp.tamanho)?sp.tamanho:[6,6],ftm=((+tz[0]||6)+(+(tz[1]||tz[0])||6))/2*m.tam;
+  // folga (rodada 3B): segundos de jogo a mais até a primeira onda chegar, pra tela do pico começar com calma
+  reinicia(sem,folga){const sp=curPico(),m=sp&&sp.piscina?MARES[2]:marAtual(),tz=sp&&Array.isArray(sp.tamanho)?sp.tamanho:[6,6],ftm=((+tz[0]||6)+(+(tz[1]||tz[0])||6))/2*m.tam;
     this.chave=marChave();this.semente=(sem||this.fixa||Math.floor(Math.random()*2147483646)+1)>>>0;this.t=0;this.ondas=[];this.atual=null;this.k=0;this.grade=[];this._us=undefined;this._rg=rngDe(this.semente^0x9e3779b9);
-    this.pool=!!(sp&&sp.piscina);this.itv=(this.pool?10:clamp(7+1.1*ftm,8,16))*TS;this.a0=REM_C*REM_T;this._nasce()},
+    this.pool=!!(sp&&sp.piscina);this.itv=(this.pool?10:clamp(7+1.1*ftm,8,16))*TS;this.a0=REM_C*REM_T+(folga||0);this._nasce()},
   // grade do mar: as ondas chegam de MAR.itv em MAR.itv segundos, em séries de 3 a 6 (a do meio é a maior), com 1 a 3 vagas vazias entre as séries (calmaria). O tamanho base muda aos poucos de uma série pra outra. Devolve a vaga k: {tk: tamanho relativo dentro da série, us: sorteio do tamanho base da série} ou 0 (vaga vazia)
   _vaga(k){while(this.grade.length<=k){const R=this._rg,n=3+Math.floor(R()*4),us=this._us=this._us===undefined?R():clamp(this._us+(R()-0.5)*0.7,0,1);for(let i=0;i<n;i++)this.grade.push({us,tk:this.pool?1:0.86+0.24*Math.sin(Math.PI*(i+0.5)/n)+(R()-0.5)*0.06});
       const c=R(),v=this.pool?0:c<0.55?1:c<0.88?2:3;for(let i=0;i<v;i++)this.grade.push(0)}return this.grade[k]},
@@ -290,13 +295,20 @@ const MAR={t:0,ondas:[],atual:null,lado:1,chave:null,semente:0,fixa:0,k:0,a0:0,i
     for(let g=0;g<60&&!o;g++){for(const q of this.ondas){const a=q.t0+q.ta;if(a>=this.t+pd-1e-6&&(!o||a<o.t0+o.ta))o=q}
       if(!o){this.t=Math.max(this.t,this.horaDe(this.k)-MAR_TA);this._nasce()}}
     this.t=o.t0+o.ta-pd;this._nasce();this._limpa();return o},
-  escolher(id,X){const o=this.ondas.find(q=>q.id===id);if(!o||o.fase==='espuma'||o.fase==='passou')return{ok:false,motivo:'sem onda'};
+  // avalia(id,X): a mesma conta do escolher, sem escolher nada (a tela do pico usa pra mostrar se o ponto serve). Devolve também rem0 (começo do medidor) e min (o ponto mais perto do pico que ainda vale)
+  avalia(id,X){const o=this.ondas.find(q=>q.id===id);if(!o||o.fase==='espuma'||o.fase==='passou')return{ok:false,motivo:'sem onda'};
     const s=X>=o.xp?1:-1,x=Math.abs(X-o.xp),l=o.lados[s],u=this.t-o.t0,pd=REM_C*REM_T;
-    // rem0: segundo (relógio da onda) em que o medidor vale 0. Onda ainda longe: a remada começa pd segundos antes de ela chegar. Onda que já está ali: a espera mínima é de 0,3 medidor
-    const rem0=Math.max(o.ta-pd,u-0.3*REM_T),uD=rem0+pd,fr=o.frenteLocal(s,o.t0+uD);
+    // rem0: segundo (relógio da onda) em que o medidor vale 0. Onda ainda longe: a remada começa pd segundos antes de ela chegar. Onda que já está ali: a espera mínima é de 0,48 medidor (1,5 s de relógio)
+    const rem0=Math.max(o.ta-pd,u-0.23*REM_T),uD=rem0+pd,fr=o.frenteLocal(s,o.t0+uD);
     if(x>=l.L-o.face*0.5)return{ok:false,motivo:'sem onda'};
-    if(x<Math.max(fr,l.w0)+20)return{ok:false,motivo:'espuma'};
-    this.atual=o;this.lado=s;montaVez(o,s,x,rem0);return{ok:true,lado:s,x,espera:(uD-u)/TS}}};
+    const min=Math.max(fr,l.w0)+20;if(x<min)return{ok:false,motivo:'espuma',lado:s,min};
+    return{ok:true,o,rem0,lado:s,x,min,espera:(uD-u)/TS}},
+  // ponto(id,X): o toque do jogador vira o ponto do drop. O que ele escolhe é a DISTÂNCIA da espuma que está vendo; até a hora de ficar em pé a frente da quebra ainda anda (adv), então
+  // no ombro o ponto fica onde ele tocou e perto da espuma ele rema junto com ela, sem passar pra dentro. Quanto mais colado tocou, mais colado dropa. null = ali já é espuma ou não tem onda
+  ponto(id,X){const o=this.ondas.find(q=>q.id===id);if(!o)return null;const s=X>=o.xp?1:-1,l=o.lados[s],x=Math.abs(X-o.xp),f0=o.frenteLocal(s),f=Math.max(f0,l.w0),r=this.avalia(id,X);
+    if(f0>=0&&x<f0+12)return null;if(!r.ok&&r.motivo!=='espuma')return null;
+    const g=o.face*0.8,fr=r.min-20,d=g*Math.log(1+Math.exp((x-fr)/g))+l.V*0.28,X2=o.xp+s*(fr+Math.max(24,d));return this.avalia(id,X2).ok?X2:null},
+  escolher(id,X){const r=this.avalia(id,X);if(!r.ok)return r;this.atual=r.o;this.lado=r.lado;montaVez(r.o,r.lado,r.x,r.rem0);return{ok:true,lado:r.lado,x:r.x,espera:r.espera}}};
 // passa pro resto do jogo (curlX, SEC, WV) o estado da onda escolhida, lido do relógio dela
 function marAplica(){const o=MAR.atual,s=MAR.lado,l=o.lados[s],u=MAR.t-o.t0,f=o.frenteLocal(s);
   curlX=f<0?-300:f;WV.cv=f<0?0:(o.frenteLocal(s,MAR.t+0.05)-f)/0.05;WV.ck=WV.cv/WV.curlV;WV.form=o.forma();
@@ -316,8 +328,10 @@ function montaVez(o,s,x,rem0){const l=o.lados[s];
   pop('Onda de '+WV.ft+' pés',[WV.nome,WV.lado,WV.mar.n].filter(Boolean).join(' · '));popT=2.4}
 // a vez acabou sem queda: ele desliza (ver update) e a onda segue
 function sai(why){if(P.fim||P.state!=='ride')return;P.fim=1e-4;P.fimWhy=why;P.inTube=false}
-// Enquanto a tela do pico (etapa 3B) não existe: o jogo pega sozinho a próxima onda da fila, no ombro bom do pico (sorteia o lado quando os dois valem; na piscina alterna),
-// num ponto padrão à frente de onde a quebra vai estar quando a onda chegar. Na 3B isto vira: esperar o toque do jogador e chamar MAR.escolher(id, X).
+// próxima vez do jogador: no jogo abre a tela do pico (pico.js); no caminho programático (PC.auto) escolhe a onda sozinho
+function proximaVez(){if(PC.auto)newWave();else PC.entra()}
+// CAMINHO PROGRAMÁTICO (testes e fotos; o jogo não usa mais): pega sozinho a próxima onda da fila, no ombro bom do pico (sorteia o lado quando os dois valem; na piscina alterna),
+// num ponto padrão à frente de onde a quebra vai estar quando a onda chegar. Quem quiser escolher onda e ponto por código chama MAR.escolher(id, X) direto.
 function newWave(){
   if(MAR.chave!==marChave())MAR.reinicia();
   const o=MAR.proxima(),lp=o.pr.ladoPico,s=lp||(o.pr.pool?(heat.wave%2?-1:1):(Math.random()<0.5?-1:1)),l=o.lados[s];
@@ -374,7 +388,9 @@ function pollPad(){
   trackStickRotation(MIR*(g.axes[0]||0),g.axes[1]||0);
   GP.lx=lx;GP.ly=ly;GP.rt=g.buttons[7]?g.buttons[7].value:0;GP.lb=b(4);GP.rb=b(5);
   const down=[b(0),b(9),b(12),b(13),b(14),b(15),b(4),b(5),b(1)];
-  if(down[0]&&!GP.prev[0])tocarDrop();
+  if(down[0]&&!GP.prev[0]){if(mode==='pico')PC.confirma();else tocarDrop()}
+  if(down[8]&&!GP.prev[8]&&mode==='play'&&!PC.auto)PC.desiste();
+  if(down[1]&&!GP.prev[1]&&mode==='pico')PC.pedeSair();
   const card=document.querySelector('.card.on');
   down.forEach((d,i)=>{if(!d||GP.prev[i]||!card)return;
     if(i<2){const ae=document.activeElement;const btn=i===0&&ae&&ae.tagName==='BUTTON'&&card.contains(ae)?ae:card.querySelector('.main');(btn||card.querySelector('button')).click()}
@@ -451,7 +467,7 @@ function notaBase(){let base=waveRaw();if(!man.length)return 0;
 function softCap(r,cap){const k=cap*0.75;return r<k?r:k+(cap-k)*(1-Math.exp(-(r-k)/(cap-k)))}
 const waveCap=ft=>clamp(4.5+ft*0.9,6,10);
 let popT=0;
-function pop(a,b){const el=$('pop');el.textContent=a;const s=document.createElement('small');s.textContent=b||'';el.appendChild(s);el.style.opacity=1;popT=1.4}
+function pop(a,b){const el=$('pop');el.classList.remove('nota');el.textContent=a;const s=document.createElement('small');s.textContent=b||'';el.appendChild(s);el.style.opacity=1;popT=1.4}
 
 // partículas: x, y da face + z (pra frente da face, em unidades do jogo)
 function spray(x,y,n,pw,dir,z){
@@ -461,13 +477,16 @@ function spray(x,y,n,pw,dir,z){
 
 // o que dava pra fazer em cada queda (aparece pequeno junto do motivo)
 const DICA_QUEDA={'crista caiu':'Desça ou ande pra frente antes de ela chegar','espuma te':'Ficou pra trás: fique na parede, à frente da espuma','tubo fechou':'Faltou velocidade pra sair pela boca','seção fechou':'Passe por baixo (tubo) ou saia antes de ela cair',
-  'Caiu do aéreo':'Pouse com a prancha apontada pra onde vai','Girou demais':'Solte o giro antes de completar a volta','Enterrou o bico':'No drop atrasado, vire assim que ficar em pé','quebrou antes':'Toque quando o medidor estiver na faixa verde'};
+  'Caiu do aéreo':'Pouse com a prancha apontada pra onde vai','Girou demais':'Solte o giro antes de completar a volta','cedo demais':'Espere o anel mandar: a onda ainda não te levava','Enterrou o bico':'No drop atrasado, vire assim que ficar em pé','quebrou antes':'Entre mais longe da espuma ou levante antes'};
 function wipe(why){if(P.state==='wipe')return;if(WV.tipo==='reef'&&!WV.pool)why+={coral:' no coral',pedra:' nas pedras'}[WV.fundo]||'';rumble(450,1);if(P.state==='air')P.arT=P.airT;P.wTipo=why.includes('crista')?'crista':why.includes('espuma')?'espuma':why.includes('tubo')?'tubo':why.includes('seção')?'secao':why.includes('Girou')?'giro':why.includes('aéreo')?'aereo':why.includes('bico')?'bico':'queda';P.state='wipe';P.wt=0;P.why=why;fell=true;const dq=Object.keys(DICA_QUEDA).find(k=>why.includes(k));pop('Vaca!',why+(dq?'. '+DICA_QUEDA[dq]:''));popT=2.6;spray(P.x,P.y,40,220,-Math.PI/2)}
 
 // ----- remada e drop: o medidor anda; aperte/toque na faixa verde pra dropar no tempo certo
 // cedo = remada fraca (sai devagar); na faixa = drop limpo e rápido; tarde = drop atrasado, no alto e perto do lip
 // REM_MIN: antes disso a onda ainda não levanta ninguém, o toque não vale (o medidor mostra "Rema..."). TARDE_RISCO: a partir de quanto atraso (0 a 1) o drop pode enterrar o bico
-const REM_T=3.6,REM_OK=[0.62,0.8],DROP_T=0.6,REM_MIN=0.4,REM_FIM=1.12,TARDE_RISCO=0.25;
+// Rodada 3B, os 4 resultados do toque: CEDO DEMAIS (abaixo de REM_CD: fica em pé numa onda que ainda não levanta e cai em CEDO_T segundos; abaixo de REM_MIN a onda nem leva e passa por baixo),
+// CEDO (até REM_OK[0]: sai devagar), NA HORA (faixa REM_OK) e TARDE (acima dela: sai do alto, íngreme, pode enterrar o bico; acima de REM_FIM a onda passou). REM_PREP: começo da fase "prepara" do anel; antes dela o toque não conta.
+const REM_T=3.6,REM_OK=[0.62,0.8],DROP_T=0.6,REM_MIN=0.4,REM_FIM=1.12,TARDE_RISCO=0.25,REM_CD=0.52,REM_PREP=0.2,CEDO_T=0.9,TURB_D=[0.25,0.55],TURB_T=1.4,TURB_A=1.0;   // TURB: drop colado na espuma (distâncias em alturas de onda, duração em segundos, quanto segura a prancha)
+
 let remTap=false;
 // Rodada 3A: o medidor é o RELÓGIO DA ONDA (m = 0 quando ela está a REM_C x REM_T segundos de chegar, REM_C na hora em que chega no ponto do surfista). Ele não faz a onda crescer nem andar:
 // a altura (WV.form) e a quebra saem do relógio da onda, com ou sem ninguém remando. O surfista fica no ponto que escolheu e a onda vem até ele. O toque só decide a qualidade da largada.
@@ -475,9 +494,14 @@ function remada(dt){const o=MAR.atual,m=o?(MAR.t-o.t0-WV.rem0)/REM_T:(P.rem||0)+
   // a ondulação chega por trás e levanta o surfista: no tempo certo ele está no alto de uma parede em pé
   P.y=TROUGH-FACE*lerp(0.2,0.86,Math.pow(clamp(m/1.05,0,1),1.25));
   remadaUI(true,Math.max(0,m));
-  if(remTap&&m<REM_MIN)remTap=false;
+  if(PC.auto){if(remTap&&m<REM_MIN)remTap=false}
+  else{P.vezT=(P.vezT||0)+dt/TS;
+    if(P.perde){P.perde-=dt/TS;remTap=false;if(P.perde<=0)PC.perdeu(P.perdeWhy);return}
+    if(remTap&&(m<REM_PREP||P.vezT<0.45)){remTap=false;PC.calma()}
+    if(remTap&&m<REM_MIN){remTap=false;P.perde=0.8;P.perdeWhy='Levantou antes da hora: a onda passou por baixo';PC.julga('Cedo demais','ruim');return}
+    if(!remTap&&m>=REM_FIM){P.perde=0.55;P.perdeWhy='A onda passou sem você';PC.julga('Passou','ruim');return}}
   // a onda não espera: se a espuma chegou no ponto dele antes de ele ficar em pé, ela passa por cima (antes a quebra era segurada até o drop)
-  if(curlX>P.x+20){remTap=false;remadaUI(false);P.state='ride';wipe('A onda quebrou antes do seu drop');return}
+  if(curlX>P.x+20){remTap=false;remadaUI(false);P.state='ride';if(!PC.auto)PC.julga('Quebrou antes','ruim');wipe('A onda quebrou antes do seu drop');return}
   if(remTap||m>=REM_FIM){remTap=false;dropar(m)}}
 function dropar(m){const c=(REM_OK[0]+REM_OK[1])/2,hw=(REM_OK[1]-REM_OK[0])/2,err=Math.abs(m-c);
   // o drop: sai de onde a onda te levantou e desce a parede ganhando velocidade
@@ -489,13 +513,16 @@ function dropar(m){const c=(REM_OK[0]+REM_OK[1])/2,hw=(REM_OK[1]-REM_OK[0])/2,er
   else if(err<=hw){const k=(err-hw*0.45)/(hw*0.55);nome='Bom drop';sp=lerp(250,222,k);th=lerp(1.18,1.1,k)}
   else if(m<REM_OK[0]){const k=clamp((m-REM_MIN)/(REM_OK[0]-REM_MIN),0,1);nome='Remou cedo';sp=lerp(125,205,k);th=lerp(0.6,1.0,k)}
   else{tarde=clamp((m-REM_OK[1])/(REM_FIM-REM_OK[1]),0,1);nome='Drop atrasado';sp=lerp(220,200,tarde);th=lerp(1.28,1.5,tarde)}
-  P.tarde=tarde;
+  P.tarde=tarde;P.pe=1;P.cedo=0;if(m<REM_CD){nome='Cedo demais';P.cedo=CEDO_T*TS}
+  if(!PC.auto){const q=m<REM_CD?['Cedo demais','ruim']:m<REM_OK[0]?['Cedo','meio']:m<=REM_OK[1]?[err<=hw*0.45?'Na hora! Perfeito':'Na hora!','bom']:['Tarde','meio'];nome='';PC.julga(q[0],q[1])}
   // a velocidade do drop não entra de uma vez: P.dp é o embalo que falta, e ele entra aos poucos enquanto desce (DROP_T segundos de jogo)
-  sp*=FIS.drop;P.state='ride';const sJa=Math.min(sp*KV,Math.max(P.s,lerp(P.s,sp*KV,FIS.dropJa)));P.dp=Math.max(0,sp*KV-sJa);P.dpr=P.dp/DROP_T;P.s=sJa;P.y=y;P.th=th;P.t0=t;remadaUI(false);pop(nome,'');popT=1.1;rumble(120,0.4)}
-function remadaUI(on,m){const el=$('rem');if(!el)return;el.classList.toggle('on',!!on&&P&&P.state==='remada');
+  // ponto colado na espuma: a água ali é turbulenta e o lip já está caindo; a prancha sai presa (turb: de 1 a 0) e só quem dropa longe da espuma sai com o embalo inteiro
+  {const k=1-sstepJ((P.x-curlX-FACE*TURB_D[0])/(FACE*(TURB_D[1]-TURB_D[0])));P.turb=k;P.turbT=TURB_T*TS;sp*=1-0.5*k}
+  sp*=FIS.drop;P.state='ride';const sJa=Math.min(sp*KV,Math.max(P.s,lerp(P.s,sp*KV,FIS.dropJa)));P.dp=Math.max(0,sp*KV-sJa);P.dpr=P.dp/DROP_T;P.s=sJa;P.y=y;P.th=th;P.t0=t;remadaUI(false);if(nome){pop(nome,'');popT=1.1}rumble(120,0.4)}
+function remadaUI(on,m){if(!PC.auto){PC.anel(on,m);return}const el=$('rem');if(!el)return;el.classList.toggle('on',!!on&&P&&P.state==='remada');
   if(m!==undefined){$('remM').style.left=clamp(m/1.12,0,1)*100+'%';$('remT').textContent=m<0.45?'Rema...':m<REM_OK[0]?'Prepara':m<=REM_OK[1]?'Agora!':'Atrasado!'}}
 function tocarDrop(){if(mode==='play'&&P&&P.state==='remada')remTap=true}
-addEventListener('keydown',e=>{if([' ','enter','arrowdown','s'].includes(e.key.toLowerCase()))tocarDrop()});
+addEventListener('keydown',e=>{if(!e.repeat&&[' ','enter','arrowdown','s'].includes(e.key.toLowerCase()))tocarDrop()});
 cv.addEventListener('pointerdown',tocarDrop);
 
 // ----- física
@@ -525,7 +552,7 @@ function update(dt){
     // velocidade: soma as forças e aplica com um pouco de inércia, pra ganhar e perder embalo de forma suave
     const gk=Math.pow(Math.max(1,WV.maxK),ESC.gE);   // onda grande: mais força da gravidade e menos arrasto, pra subir a parede no mesmo ritmo
     const cz=FIS.cruz>0,arr=bd.drag/Math.max(1,WV.maxK)*(cz?FIS.rig:1),vCr=bd.max*KV*Math.max(1,WV.maxK)*FIS.cruz*lerp(1,WV.push,0.25),fE=cz?vCr*arr/(80*KV+110*KV*WV.push*gk):1;   // com FIS.cruz ligado, vCr é a velocidade em que o empurrão da onda e o arrasto empatam na linha baixa perto da crista (cruzeiro sem bombear); desligado (0), vale a conta de antes
-    let ac=-arr*P.s;const naFace=P.y<TROUGH-2;
+    let ac=-arr*P.s;if(P.turbT>0){P.turbT-=dt;ac-=TURB_A*(P.turb||0)*P.s}const naFace=P.y<TROUGH-2;
     if(naFace)ac+=(sn>0?FIS.desce*bd.acc*WV.push*gk:FIS.sobe)*KV*sn;                 // desce ganhando, sobe perdendo (sem tranco)
     const oca=tuboOca(),boca=P.inTube?sstepJ(d/(WV.tubeZ*(0.85+0.03*bd.t))):1,pk=Math.min(1,pushK(d)*FIS.folga)*lerp(lerp(TUBO_PUSH,TUB.push,oca),1,boca)*lerp(FIS.pushAlto,1,sstepJ((P.y-ly)/Math.max(1,(TROUGH-ly)*FIS.altoH)));
     ac+=fE*80*KV*Math.max(0,(pk-PUSH_MIN)/(1-PUSH_MIN));if(naFace&&P.y>lipY(P.x)+8)ac+=fE*110*KV*WV.push*gk*pk;   // a onda empurra, e empurra menos longe da crista (no ombro a prancha perde embalo e a onda alcança) e no fundo do tubo
@@ -544,6 +571,8 @@ function update(dt){
       arm.flat=P.frente?(arm.flat||0)+dt*(P.s<60*KV?1:0.55):Math.max(0,(arm.flat||0)-dt*1.5);if(arm.flat>1.6)sai('Saiu da onda pela frente')}else{P.frente=false;arm.flat=Math.max(0,(arm.flat||0)-dt*2)}
     // drop bem atrasado: a parede está em pé demais. Quem chega no pé da onda ainda apontando reto pra baixo enterra o bico; qualquer virada antes disso salva
     if(P.tarde){if(sn<0.6||t-(P.t0||0)>1.8)P.tarde=0;else if(P.tarde>TARDE_RISCO&&sn>0.9&&P.y>TROUGH-FACE*0.1)wipe('Enterrou o bico no drop')}
+    // drop cedo demais: a onda ainda não levantava ninguém; ele fica em pé, a prancha para e ele cai
+    if(P.cedo>0){P.cedo-=dt;P.s=Math.max(40*KV,P.s-60*KV*dt);if(P.cedo<=0){wipe('Levantou cedo demais');return}}
     // lip: quem chega no topo já virando pra baixo BATE no lip e volta (batida); quem chega reto ou puxando pra cima sai pro aéreo,
     // em qualquer velocidade; quem chega de lado segura no lip (floater)
     if(P.y<ly+6&&sn<0){
@@ -643,10 +672,10 @@ function update(dt){
     }
   }else if(P.state==='wipe'){
     P.wt+=dt;P.y=Math.min(P.y+120*KV*dt,TROUGH+20);P.x+=40*KV*dt;P.th+=8*dt;
-    if(P.wt>WV.wipeT)endWave(P.why);
+    if(P.wt>(PC.auto?WV.wipeT:Math.min(WV.wipeT,1.05*TS))){if(PC.auto||P.pe)endWave(P.why);else PC.perdeu(P.why)}   // rodada 3B: em 1,05 s já está de volta no pico
   }
   // fim da onda: a frente da quebra chegou ao fim do ombro deste lado (WV.len sai do relógio da onda). Ele desliza e a onda segue; no ar, espera pousar.
-  if(t>=WV.len&&mode==='play'){if(P.state==='ride')sai('A onda fechou');else if(P.state==='remada')endWave('A onda passou')}
+  if(t>=WV.len&&mode==='play'){if(P.state==='ride')sai('A onda fechou');else if(P.state==='remada'){if(PC.auto)endWave('A onda passou');else PC.perdeu('A onda passou')}}
   // partículas (a névoa do lip é gerada no 3D)
   for(const p of parts){p.l-=dt;p.vy+=(p.mist?10:500)*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=(p.vz||0)*dt}
   parts=parts.filter(p=>p.l>0);if(parts.length>700)parts.splice(0,parts.length-700);
@@ -692,7 +721,9 @@ function judge(){const base=notaBase();
   return VIES.map(b=>Math.round(clamp(base+b+(Math.random()-0.5)*0.6,0,10)*10)/10)}
 function mediaWSL(n){const s=[...n].sort((a,b)=>a-b);return(s[1]+s[2]+s[3])/3}
 function endWave(why){
-  if(mode!=='play')return;mode='result';
+  if(mode!=='play')return;
+  if(!PC.auto){PC.fimDaVez(why);return}   // no jogo não existe tela entre as ondas: a nota vai pro canto e ele volta pro pico. O cartão abaixo só aparece no caminho programático
+  mode='result';
   const n=judge(),zero=sum<0.01,note=zero?0:mediaWSL(n);
   heat.scores.push(+note.toFixed(2));if(heat.riv)heat.riv.vistas=Math.min(3,heat.scores.length);save();updHud();
   $('wTitle').textContent='Onda '+heat.scores.length;
@@ -728,17 +759,17 @@ function finishHeat(){
   heat={wave:0,scores:[],rival:0,riv:null};save();
   show('cHeat');
 }
-function show(id){for(const c of document.querySelectorAll('.card'))c.classList.toggle('on',c.id===id);document.body.classList.toggle('jogando',!id);document.body.classList.toggle('inmenu',['cStart','cChar','cHelp','cLivre'].includes(id));if(id){const b=document.querySelector('#'+id+' button');b&&b.focus({preventScroll:true})}if(id==='cStart')hudMar()}
+function show(id){if(id&&id!=='cHeat'&&PC.on)PC.sai();for(const c of document.querySelectorAll('.card'))c.classList.toggle('on',c.id===id);document.body.classList.toggle('jogando',!id);document.body.classList.toggle('inmenu',['cStart','cChar','cHelp','cLivre'].includes(id));if(id){const b=document.querySelector('#'+id+' button');b&&b.focus({preventScroll:true})}if(id==='cStart')hudMar()}
 // jogo livre: liga ou desliga o modo (a classe 'livre' no body esconde o rival no HUD e mostra o botão de trocar de pico no resultado)
 function livreLiga(on){LIVRE.on=!!on;document.body.classList.toggle('livre',LIVRE.on)}
 // começa a surfar no jogo livre: sem rival, sem bateria, onda atrás de onda. Não chama nada da carreira.
 function startLivre(){const p=LIVRE.pico&&typeof PICOS!=='undefined'?PICOS.find(q=>q.id===LIVRE.pico)||null:null;
   if(!LIVRE.on)LIVRE.antes=curPico();
   livreLiga(true);PICO_ATUAL=p;window.PICO_ATUAL=p;if(typeof hudPico==='function')hudPico();
-  heat={wave:0,scores:[],rival:0,riv:null};novosJuizes();livreSorteia();show(null);newWave()}
+  heat={wave:0,scores:[],rival:0,riv:null};novosJuizes();livreSorteia();show(null);proximaVez()}
 // sai do jogo livre (volta pro menu): devolve o pico que a carreira estava usando
 function livreSai(){if(!LIVRE.on)return;livreLiga(false);PICO_ATUAL=LIVRE.antes;window.PICO_ATUAL=LIVRE.antes;LIVRE.antes=null;heat={wave:0,scores:[],rival:0,riv:null};if(typeof hudPico==='function')hudPico();updHud()}
-function startHeat(){livreLiga(false);const rv=pickRival();heat={wave:0,scores:[],rival:rv.total,riv:rv};novosJuizes();save();show(null);newWave()}
+function startHeat(){livreLiga(false);const rv=pickRival();heat={wave:0,scores:[],rival:rv.total,riv:rv};novosJuizes();save();show(null);proximaVez()}
 // ----- rival da bateria (RIVAIS vem de rivais.js)
 function spotNivel(sp){if(!sp)return 3;const f=+sp.forca||3,tb=+sp.tubo||3,v=+sp.velocidade||3;
   let n=(f+tb+v)/3+(sp.wsl?1:0)-0.5;
@@ -764,17 +795,17 @@ function pickRival(){
   const ondas=[0,1,2].map(()=>{const x=Math.random()<0.15?0.4+Math.random()*2.4:clamp(mean+gs()*1.1,0.5,10);return Math.round(softCap(x,cap)*100)/100});
   return{nome:r?r.nome:'Rival',apelido:r&&r.apelido||'',pais:r&&r.pais||'',estilo:r&&r.estilo||'',nivel:nv,
     nomeHud:r?rivalNome(r):'Rival',ondas,vistas:0,total:+best2(ondas).toFixed(2)}}
-$('bStart').addEventListener('click',()=>{if(heat.rival&&heat.scores.length<3&&heat.scores.length>0){heat.wave=heat.scores.length;show(null);newWave()}else startHeat()});
+$('bStart').addEventListener('click',()=>{if(heat.rival&&heat.scores.length<3&&heat.scores.length>0){heat.wave=heat.scores.length;show(null);proximaVez()}else startHeat()});
 $('bNext').addEventListener('click',()=>{if(LIVRE.on){heat.wave=heat.scores.length;livreSorteia();show(null);newWave()}else if(heat.scores.length>=3){finishHeat()}else{heat.wave=heat.scores.length;show(null);newWave()}});
 $('bAgain').addEventListener('click',startHeat);
 {const b=$('bStorm');if(b)b.addEventListener('click',()=>setStorm(!STORM))}
 stormBtn();
 // atualiza o "mar agora" no menu e no HUD de tempos em tempos
-setInterval(()=>{if(mode!=='play')hudMar();const el=$('marMuda');if(el&&!STORM){const s=Math.ceil(marMudaEm()/1000);el.textContent='muda em '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}else if(el)el.textContent='onda perfeita'},1000);
+setInterval(()=>{if(mode!=='play'&&mode!=='pico')hudMar();const el=$('marMuda');if(el&&!STORM){const s=Math.ceil(marMudaEm()/1000);el.textContent='muda em '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}else if(el)el.textContent='onda perfeita'},1000);
 function save(){}
 // Rodada 3A: a onda não congela quando a vez do jogador acaba. Na tela de resultado (mode 'result') o laço do menu não chama update, então este relógio próprio segue tocando o mar:
 // a mesma onda continua quebrando até virar espuma inteira e passar, e as próximas continuam vindo.
-(function(){let a=0;const f=n=>{const dt=a?Math.min(0.05,(n-a)/1000):0;a=n;if(mode==='result'&&MAR.atual&&dt>0)MAR.tick(dt*TS);requestAnimationFrame(f)};if(typeof requestAnimationFrame==='function')requestAnimationFrame(f)})();
+(function(){let a=0;const f=n=>{const dt=a?Math.min(0.05,(n-a)/1000):0;a=n;if(mode==='result'&&(MAR.atual||PC.on)&&dt>0)MAR.tick(dt*TS);requestAnimationFrame(f)};if(typeof requestAnimationFrame==='function')requestAnimationFrame(f)})();
 $('best').textContent=best?'Seu recorde: '+best.toFixed(2):'';
 
 // ----- ajustes do controle (cartão "Como jogar")
