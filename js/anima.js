@@ -61,7 +61,7 @@ function soltaPrancha(a,y,z,rola,gira,bico){const S=C3.surf,pr=C3.prancha;_qA.co
 function mola(A,k,alvo,f,z,dt){const v=k+'V';A[v]=(A[v]||0)+(f*f*(alvo-A[k])-2*z*f*A[v])*dt;A[k]+=A[v]*dt}
 function animaEvento(nome){const A=C3.an;if(!A)return;
   // batida, rasgada: o tronco torce de vez, e logo depois os braços abrem largo e o de trás sobe por um instante
-  if(/Batida|Rasgada|Cutback/.test(nome)){A.snap=1;A.snapD=(P.tr>0?-1:1);A.twV+=A.snapD*9;A.abre=1;A.sobeE=1;if(/Rasgada|Cutback/.test(nome))A.rasT=1;
+  if(/Batida|Rasgada|Cutback/.test(nome)){A.snap=1;A.snapD=(P.tr*MIR>0?-1:1);A.twV+=A.snapD*(A.sen>0.5?3:9);A.abre=1;A.sobeE=1;if(/Rasgada|Cutback/.test(nome))A.rasT=1;
     {const sg=(A.yr||0)>=0?1:-1,bat=/Batida/.test(nome);A.fgV=(A.fgV||0)+sg*(bat?9:6.5);A.pivK=bat?1:0;A.fpV=(A.fpV||0)+(bat?2.2:1.3);if(bat)A.fhV=(A.fhV||0)+0.9}}   // a prancha gira de vez embaixo dos pés: na batida a rabeta escorrega (pivô no pé da frente); na rasgada o pivô é a rabeta
   else if(/Floater/.test(nome))A.abre=1   // o floater não tem tranco: só abre os braços quando o ponto sai
   else if(/Cavada/.test(nome)){A.agV+=3;A.alcV+=4}}
@@ -74,7 +74,8 @@ function animaSurfista(air){const p=C3.p;if(!p)return;const dt=Math.min(0.05,C3.
   const A=C3.an||(C3.an={ag:0.3,inc:0,br:0.1,tw:0,bk:0,alc:0,pega:0,pop:1,est:'',snap:0,airT:0,wt:0,agV:0,incV:0,twV:0,bkV:0,alcV:0,peso:0,bE:0,bD:0,uE:0,uD:0,tras:0,olhar:0.7,ux:0,uz:0,kup:1,abre:0,sobeE:0,pouso:0,qP:0,jd:0,agD:0,flo:0,rk:0,sai:0,comT:2,tubT:0,cor:0.5});
   if(A.flo===undefined){A.flo=0;A.rk=0;A.sai=0;A.comT=2;A.tubT=0;A.cor=0.5;A.jd=0;A.agD=0}
   if(A.fim===undefined)A.fim=0;A.pern=0;if(A.dobra===undefined){A.dobra=0;A.dobraV=0}A.dbA=0;
-  for(const k of['ag','inc','tw','bk','alc','peso','uE','uD','tras','olhar','ux','uz','kup','jd','agD'])if(!isFinite(A[k])||(A[k+'V']!==undefined&&!isFinite(A[k+'V']))){A[k]=k==='ag'?0.3:k==='kup'?1:0;A[k+'V']=0}   // segurança
+  if(A.sen===undefined){A.sen=A.senV=A.ant=A.antV=A.abT=A.abTV=0;A.subT=0}
+  for(const k of['ag','inc','tw','bk','alc','peso','uE','uD','tras','olhar','ux','uz','kup','jd','agD','sen','ant','abT'])if(!isFinite(A[k])||(A[k+'V']!==undefined&&!isFinite(A[k+'V']))){A[k]=k==='ag'?0.3:k==='kup'?1:0;A[k+'V']=0}   // segurança
   if(A.est!==P.state){
     if((A.est==='remada'||A.est==='espera')&&P.state==='ride'){A.pop=0;A.fpV=(A.fpV||0)+1.6}   // levanta da remada (o peso vai pra rabeta e o bico sobe um instante)
     if(A.est==='air'&&P.state==='ride'){A.pouso=1;A.abre=1;A.pega=0;A.agV+=4;if(A.airT>0.95)A.comT=-0.45;
@@ -85,12 +86,19 @@ function animaSurfista(air){const p=C3.p;if(!p)return;const dt=Math.min(0.05,C3.
   // relógios dos gestos curtos. A levantada dura 0,5 s (como na referência); perto do fim dela os braços abrem
   const pop0=A.pop;A.pop=Math.min(1,A.pop+dt/0.5);if(pop0<0.78&&A.pop>=0.78)A.abre=1;
   A.snap=Math.max(0,A.snap-dt*3);A.abre=Math.max(0,A.abre-dt/0.42);A.sobeE=Math.max(0,(A.sobeE||0)-dt/0.34);A.pouso=Math.max(0,A.pouso-dt/0.3);A.airT=air?A.airT+dt:0;
-  const tr=P.tr||0,tub=P.inTube?1:0,q=clamp(tr*MIR,-6,6),aq=Math.abs(q);   // q>0: curva pro lado do peito; q<0: pro lado das costas
+  const tr=P.trA||P.tr||0,tub=P.inTube?1:0,q=clamp(tr*MIR,-6,6),aq=Math.abs(q);   // q>0: curva pro lado do peito; q<0: pro lado das costas
   // intenção: o surfista olha e gira os ombros pra onde quer ir ANTES da prancha virar
   const quer=P.state==='ride'?clamp((P.g||0)*1.1,-1.3,1.3)*MIR:0;
   const ly=lipY(P.x),alt=clamp((TROUGH-P.y)/Math.max(1,TROUGH-ly),0,1),sn=Math.sin(P.th),vel=clamp(P.s/(500*KV),0,1);   // alt: 0 no pé, 1 no lip
   const topo=sstep(0.6,0.92,alt),baixo=sstep(0.62,0.3,alt),vira=sstep(0.7,3,aq),forte=sstep(2.4,4.6,aq);
   const sobeK=sstep(0.3,0.8,-sn)*(1-vira),desK=sstep(0.3,0.8,sn)*(1-0.5*topo);
+  // GIRO DO TOPO. lado: pra que lado do corpo a prancha vai virar lá em cima (+1 pro peito, -1 pras costas). qd>0: está virando pra baixo; qd<0: ainda está virando pra cima (fim da cavada)
+  // desceK: virando pra baixo no alto da parede (é o giro da batida e da rasgada). saiK: saindo da cavada, já no alto e ainda subindo. passa: o bico já aponta pra baixo e ele ainda vira (os ombros param de puxar, senão ele fica de costas pra onde vai)
+  const naOnda=P.state==='ride'&&!tub&&A.pop>=1,lado=(P.ls||1)*MIR,qd=q*lado,passa=sstep(0.25,0.8,sn)*sstep(0.7,3,qd),desceK=naOnda?sstep(0.7,3,qd)*(1-baixo):0,saiK=naOnda?Math.max(sobeK,sstep(0.7,3,-qd)*Math.max(1-baixo,sstep(0.6,0.85,-sn))):0;
+  // ANTECIPAÇÃO: subindo, quando faltam uns 0,3 s pra chegar na linha do giro (80% da altura da parede), os ombros, a cabeça e o braço de trás giram ANTES da prancha
+  const tG=sn<-0.05?(P.y-(TROUGH-0.8*Math.max(1,TROUGH-ly)))/(-sn*Math.max(1,P.s)*TS):9,antA=naOnda?sstep(0.3,0.6,-sn)*sstep(0.38,0.14,tG)*sstep(0.35,0.55,alt)*(1-0.3*sstep(0.7,3,-qd)):0;
+  mola(A,'ant',antA,antA>A.ant?20:9,0.85,dt);A.subT=saiK>0.5?A.subT+dt:Math.max(0,A.subT-dt*3);
+  const ant=clamp(A.ant,0,1);
   const agua=vel*(Math.sin(t*13.1)*0.5+Math.sin(t*8.3+1)*0.5),r1=Math.sin(t*3.4),r2=Math.sin(t*2.6+2);   // a água treme embaixo; os braços respiram, cada um no seu tempo
   // fim de curva: guarda o pico do giro; quando ele para de virar, os braços abrem largo por uns 0,4 s
   A.qP=Math.max(aq,(A.qP||0)-dt*6);A.qT=aq>1.5?(A.qT||0)+dt:Math.max(0,(A.qT||0)-dt*2);if(aq<0.9&&A.qP>2&&A.qT>0.16){A.abre=1;A.qP=0}   // (toque curto de correção não conta)
@@ -109,18 +117,25 @@ function animaSurfista(air){const p=C3.p;if(!p)return;const dt=Math.min(0.05,C3.
   if(tub&&P.state==='ride')A.tubT+=dt;else{if(A.tubT>0.45&&P.state==='ride'){A.sai=1;if(A.tubT>1.4)A.comT=-0.55}A.tubT=0}
   A.sai=Math.max(0,A.sai-dt/0.8);A.comT=P.state==='ride'?Math.min(2,A.comT+dt):2;const com=sstep(0,0.1,A.comT)*sstep(0.6,0.45,A.comT)*(1-vira);
   let jd=0,agD=0,ag=0.19+Math.max(0.54*vira,0.42*desK)+0.1*vira*baixo*vel-0.06*sobeK+0.22*A.snap+agua*0.05+0.02*r1+bomba,
-      inc=clamp(q*0.07+quer*0.07,-0.4,0.4),tw=clamp(0.35-quer*0.5-q*0.07,-0.5,1)+(A.snapD||0)*A.snap*0.6+0.16*reta*Math.sin(t*2.3+0.7),bk=clamp(tr*0.2,-0.95,0.95)*(0.55+0.45*vel),
+      inc=clamp(q*0.07+quer*0.07,-0.4,0.4),tw=clamp(0.35-(quer*0.5+q*0.07)*(1-0.8*passa)-lado*(1.15*ant+0.5*desceK)*(1-passa),lerp(-0.8,-0.15,passa),1)+(A.snapD||0)*A.snap*lerp(0.6,0.3,desceK)*(1-0.7*passa)+0.16*reta*Math.sin(t*2.3+0.7),bk=clamp(tr*0.2,-0.95,0.95)*(0.55+0.45*vel),
       uE=0.16+0.26*r1+1.2*bomba+0.7*sobeK,uD=0.2+0.2*r2-0.8*bomba+0.45*sobeK,tras=0,alc=clamp(0.08+0.1*Math.sin(t*1.9+0.5)+Math.abs(quer)*0.3,0,0.5),pega=0,kup=1;
   if(A.abre>0){uE=Math.max(uE,1.0);uD=Math.max(uD,0.72)}
   if(A.sobeE>0)uE=Math.max(uE,1.8);
   // cavada (curva na parte de baixo): braço de trás baixo e pra trás, perto da água; o da frente aponta pra onde vai e, na cavada forte, sobe.
-  // curva no topo e rasgada: braço de trás esticado pra cima e pra fora, o da frente apontando pra água
-  {const cav=vira*baixo,tp=vira*(1-baixo);tras=cav;uE=lerp(uE,-0.1,cav);uD=lerp(uD,0.7+0.8*forte,cav);alc=Math.max(alc,0.8*cav*(1-forte));
-    uE=lerp(uE,1.15+0.75*forte,tp);uD=lerp(uD,-0.12,tp);
+  // giro do topo (virando pra baixo lá em cima): braço de trás reto pro céu, o da frente esticado apontando pra onde vai
+  {const cav=vira*baixo,tp=desceK;tras=cav;uE=lerp(uE,-0.1,cav);uD=lerp(uD,0.7+0.8*forte,cav);alc=Math.max(alc,0.8*cav*(1-forte));
+    uE=lerp(uE,1.9,tp);uD=lerp(uD,0.6,tp);
     // cavada de verdade. Medido em vídeo (John John, J-Bay): as pernas inclinam 40 a 60 graus, o que o boneco já fazia, e o TRONCO dobra até 80 a 100 graus da vertical, com a mão de dentro na água.
     // Então as pernas ficam como estavam e entra a dobra do tronco (A.dobra, por mola, pra não dar tranco na saída)
     A.dbA=cav;kup=lerp(kup,0.75,cav)}
-  if(A.rk>0.02){const k=A.rk;ag=lerp(ag,0.95,k);jd=k;agD=k;uE=lerp(uE,1.6,k);uD=lerp(uD,-0.1,k);tras*=1-k;alc*=1-k;kup=lerp(kup,0.6,k)}   // rasgada: fundo, joelho de trás caindo, mão da frente na água, braço de trás pra cima e pra fora
+  if(A.rk>0.02){const k=A.rk;ag=lerp(ag,0.95,k);jd=0.3*k;agD=k;uE=lerp(uE,1.6,k);uD=lerp(uD,-0.1,k);tras*=1-k;alc*=1-k;kup=lerp(kup,0.6,k)}   // rasgada: fundo, mão da frente na água, braço de trás pra cima e pra fora (o joelho de trás não cai mais pro bico: ele senta na rabeta, ver senA)
+  // SAÍDA DA CAVADA: as pernas esticam e os braços abrem em T por uns 0,25 s (depois soltam um pouco). Perto do topo o braço de trás engatilha (cotovelo dobrado, punho perto da cabeça)
+  let abT=saiK*(1-ant)*(1-vira*baixo*sstep(0.85,0.6,-sn))*lerp(1,0.45,sstep(0.26,0.5,A.subT));
+  if(abT>0.02){uE=lerp(uE,1,abT);uD=lerp(uD,1,abT)}
+  if(ant>0.02){uE=lerp(uE,1.25,ant);uD=lerp(uD,0.9,ant)}
+  // GIRO DO TOPO: ele SENTA na rabeta (quadril baixo e pra trás, perna da frente quase reta empurrando, tronco deitado pra trás). Vale também na rasgada de volta pra espuma
+  let senA=Math.max(desceK*sstep(-1.05,-0.5,sn)*sstep(0.65,0.25,sn),A.rk);
+  if(senA>0.02){ag=lerp(ag,0.9,senA);kup=lerp(kup,0.9,senA)}
   if(A.flo>0.02){const k=A.flo;ag=lerp(ag,0.4+agua*0.1+0.05*Math.sin(t*9.3),k);uE=lerp(uE,0.66+0.14*Math.sin(t*8.1),k);uD=lerp(uD,0.5-0.14*Math.sin(t*6.7+1),k);tras*=1-k;alc=lerp(alc,0.15,k)}   // floater: leve em cima da espuma, braços abertos e baixos, quicando
   if(tub){ag=0.27+0.3*vira+agua*0.03+0.04*Math.sin(t*3.9);uE=-0.2+0.06*r1;uD=0.02+0.06*r2;tras=0;alc=0.25;kup=1}   // tubo: quase em pé, braços baixos
   if(A.sai>0&&!tub){const k=sstep(1,0.8,A.sai)*sstep(0,0.3,A.sai);ag=lerp(ag,0.04,k);uE=lerp(uE,1.5,k);uD=lerp(uD,1.2,k);tras*=1-k}   // saída do tubo: estica e levanta os braços
@@ -128,8 +143,8 @@ function animaSurfista(air){const p=C3.p;if(!p)return;const dt=Math.min(0.05,C3.
   // FIM DE ONDA: a onda passou (ou ele ficou sem força): em pé, reto e relaxado, braços soltos, só deslizando. Liga por C3.fimPose (0 a 1), por P.fim, ou sozinho quando ele está quase parado
   A.fim+=((P.state==='ride'&&A.pop>=1&&!tub?Math.max(C3.fimPose||0,P.fim?1:0,sstep(0.42,0.22,vel)*(1-vira)):0)-A.fim)*Math.min(1,dt*3.5);
   if(A.fim>0.02){const k=A.fim;ag=lerp(ag,0.05+0.02*r1,k);uE=lerp(uE,-0.24+0.06*r1,k);uD=lerp(uD,-0.18+0.06*r2,k);tras*=1-k;alc*=1-k;tw=lerp(tw,0.3,k);inc*=1-k}
-  if(A.pouso>0){ag=Math.max(ag,0.98);uE=1.05;uD=0.55;alc=0.7;tras=0}   // pouso: fundo nos joelhos, braço de trás aberto e o da frente apontando baixo (não um T)
-  let peso=0.05*vel-0.1*topo-0.02*aq+0.04*reta*Math.sin(t*1.7+1),olhar=clamp(0.75-quer*0.8+0.16*reta*Math.sin(t*1.3),-0.3,1.4);
+  if(A.pouso>0){ag=Math.max(ag,0.98);uE=1.05;uD=0.55;alc=0.7;tras=0;abT=0;senA=0}   // pouso: fundo nos joelhos, braço de trás aberto e o da frente apontando baixo (não um T)
+  let peso=0.05*vel-0.1*topo-0.02*aq+0.04*reta*Math.sin(t*1.7+1),olhar=clamp(0.75-(quer*0.8+lado*(1.1*ant+0.5*desceK))*(1-passa)+0.35*passa+0.16*reta*Math.sin(t*1.3),-0.5,1.4);
   if(A.rk>0.02)peso-=0.11*A.rk;   // rasgada: deita pra trás, o quadril vai pra rabeta
   if(air){const k=A.airT,dy=Math.max(0,ly+6-P.y),falta=(-P.vy+Math.sqrt(Math.max(0,P.vy*P.vy+2*GRAV*dy)))/GRAV/TS,tot=k+falta,fr=k/Math.max(0.05,tot),gde=sstep(0.42,0.7,tot);
     // aéreo: sai esticando, vira uma bola com a mão de trás na borda e o braço da frente aberto, gira encolhido,
@@ -141,8 +156,9 @@ function animaSurfista(air){const p=C3.p;if(!p)return;const dt=Math.min(0.05,C3.
     else{ag=0.3;uE=1.85;uD=1.25;kup=0.95}}
   else{const BP=basePrancha(p);ag=ag*BP.ag+BP.ag0}   // no long ele surfa mais em pé
   if(A.pop<1&&P.state==='ride'){const lv=sstep(0.62,1,A.pop);ag=Math.max(ag,lerp(0.95,0.5,lv));uE=Math.max(uE,lerp(0.2,1.0,lv));uD=Math.max(uD,lerp(0.3,0.9,lv))}   // sai da levantada curvado e abrindo os braços
-  mola(A,'ag',ag,air?22:19,air?0.75:0.62,dt);mola(A,'inc',inc,14,0.6,dt);mola(A,'tw',tw,16,0.6,dt);mola(A,'bk',bk,17,0.7,dt);mola(A,'alc',alc,12,0.7,dt);
+  mola(A,'ag',ag,air?22:19,air?0.75:0.62,dt);mola(A,'inc',inc,14,0.6,dt);mola(A,'tw',tw,16+6*ant,0.6,dt);mola(A,'bk',bk,17,0.7,dt);mola(A,'alc',alc,12,0.7,dt);
   mola(A,'uE',uE,15,0.52,dt);mola(A,'uD',uD,13,0.5,dt);mola(A,'tras',tras,14,0.7,dt);mola(A,'kup',kup,12,0.8,dt);mola(A,'dobra',tub||air||P.state!=='ride'?0:A.dbA,10,0.85,dt);mola(A,'jd',jd,14,0.8,dt);mola(A,'agD',agD,14,0.75,dt);
+  {const k=naOnda&&!air?(1-A.flo)*(1-A.fim)*(1-com):0;mola(A,'sen',senA*k,19,0.8,dt);mola(A,'abT',abT*k,15,0.7,dt);A.lado=lado}
   A.pega+=(pega-A.pega)*Math.min(1,dt*(pega>A.pega?12:16));
   mola(A,'peso',peso,9,0.6,dt);mola(A,'olhar',olhar,12,0.8,dt);A.bE=A.uE;A.bD=A.uD;A.br=(A.uE+A.uD)/2;C3.eq=A;C3.olhar=A.olhar;
   // "pra cima" do mundo visto da prancha, medido ANTES de deitar na curva: na parede em pé o corpo joga o peso pra ficar de pé,
@@ -157,7 +173,7 @@ function animaSurfista(air){const p=C3.p;if(!p)return;const dt=Math.min(0.05,C3.
   C3.prancha.position.set(0,0,0);C3.prancha.rotation.set(0,0,0);C3.corpo.position.set(0,0,0);C3.corpo.rotation.set(0,0,0);
   if(remS()){const r=Math.sin(t*7);A.fa=t*6.2;A.ux=A.uz=A.uxV=A.uzV=0;if(p.xb){posaRemada(A.fa,0,null,esperaK());return}
     posaSurfista(0,0,0.35+0.5*r);_M.makeBasis(V3(0,0,-1),V3(1,0,0),V3(0,-1,0));C3.corpo.quaternion.setFromRotationMatrix(_M);C3.corpo.position.set(-0.78*s,0.2,0);return}
-  if(P.state==='wipe'){A.wt+=dt;const w=A.wt,tp=A.wTipo||2,sm=A.wSem||0;A.ux=A.uz=A.uxV=A.uzV=0;A.tras=0;A.jd=A.agD=0;A.pop=1;
+  if(P.state==='wipe'){A.wt+=dt;const w=A.wt,tp=A.wTipo||2,sm=A.wSem||0;A.ux=A.uz=A.uxV=A.uzV=0;A.tras=0;A.jd=A.agD=0;A.sen=A.abT=A.ant=0;A.pop=1;
     const sP=C3.surf.position;
     if(tp===1||tp>=4){   // quedas da rodada 5, contadas em coordenadas do MUNDO a partir do ponto da física: a = pro lado que a onda corre, y = pra cima, z = pra praia (tombaCorpo e soltaPrancha fazem a conversão)
       const hm=FACE*GM*VY,eH=clamp(hm/4.6,0.5,1.35);
@@ -196,5 +212,5 @@ function animaSurfista(air){const p=C3.p;if(!p)return;const dt=Math.min(0.05,C3.
     posaSurfista(clamp(1-0.6*e,0,1),0,0.6*(1-e)+0.15,0,0,0);
     _M.makeBasis(V3(0,0,-1),V3(1,0,0),V3(0,-1,0));_qP.setFromRotationMatrix(_M);_qI.identity();C3.corpo.quaternion.copy(_qP).slerp(_qI,e);
     C3.corpo.position.set(-0.78*s*(1-e),0.2*(1-e),0);return}
-  posaSurfista(clamp(A.ag+(A.agF||0),0,air?1.2:1.05),A.inc,0,A.tw+(A.glK||0),clamp(A.alc,0,1),A.pega);
+  posaSurfista(clamp(A.ag+(A.agF||0),0,air?1.2:1.05),A.inc,0,A.tw+(A.glK||0)*(1-0.8*clamp(A.ant,0,1)),clamp(A.alc,0,1),A.pega);   // na antecipação os ombros vão na frente: o atraso do tronco (glK) não vale
 }

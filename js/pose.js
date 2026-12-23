@@ -20,7 +20,7 @@ function basePrancha(p){const b=typeof BD==='function'?BD():null,id=b&&b.id;retu
 function posaSurfista(agacha,incl,bracos,giro,alcance,pega,so){giro=giro||0;alcance=alcance||0;pega=pega||0;const p=C3.p;if(!p)return;const s=p.s,f=basePrancha(p).f,xb=!!p.xb;
   // base: prancha no eixo X (nariz +X), Y pra cima, Z pro lado do peito (de frente pra praia)
   // ux,uz: o corpo busca ficar em pé no mundo, mesmo com a prancha inclinada na parede. Agachando, o quadril vai pra trás (rabeta e calcanhar) e o peito pra frente (bico e dedos)
-  const pe1=V3(-f*1.08,0.1,0),pe2=V3(f*1.05,0.1,0),E=C3.eq||{peso:0,bE:0,bD:0},jd=clamp(E.jd||0,0,1),hipY=(xb?0.9-0.43*agacha-0.05*jd:0.74-0.2*agacha)*s,ux=E.ux||0,uz=E.uz||0,kup=E.kup===undefined?1:clamp(E.kup,0,1),dob=clamp(E.dobra||0,0,1);
+  const pe1=V3(-f*1.08,0.1,0),pe2=V3(f*1.05,0.1,0),E=C3.eq||{peso:0,bE:0,bD:0},jd=clamp(E.jd||0,0,1),hipY=(xb?0.9-0.43*agacha-0.05*jd:0.74-0.2*agacha)*s,ux=E.ux||0,uz=E.uz||0,kup=E.kup===undefined?1:clamp(E.kup,0,1),dob=clamp(E.dobra||0,0,1),sen=clamp(E.sen||0,0,1);
   const hip=V3((xb?0.03-0.1*agacha:0.03)+E.peso,hipY,(xb?0.03-0.1*agacha:0.05-0.06*agacha)+incl*0.3);
   const toE=V3(pe1.x,0.15*s*0.5+0.06,0.01),toD=V3(pe2.x,0.15*s*0.5+0.06,0.01);
   {const pn=clamp(E.pern||0,0,1);if(pn>0){toE.x-=0.2*pn;toE.y+=0.05*pn;toE.z-=0.12*pn;toD.x+=0.24*pn;toD.y+=0.2*pn;toD.z+=0.16*pn}}   // queda: pernas abertas, uma chutando pra cima
@@ -40,8 +40,19 @@ function posaSurfista(agacha,incl,bracos,giro,alcance,pega,so){giro=giro||0;alca
     // as pernas têm que alcançar os dois pés: se o quadril foi longe demais (prancha de bico pra cima com ele em pé), desce o quadril na direção dos pés
     for(let i=0;i<3;i++){const dm=Math.max(_t1.set(hip.x-0.09*s,hip.y,hip.z).distanceTo(toE),_t2.set(hip.x+0.09*s,hip.y,hip.z).distanceTo(toD)),fo=dm-(Lc+Lk)*0.985;
       if(fo<=0)break;_t1.set(-hip.x,0.13-hip.y,-hip.z).setLength(fo*1.15);hip.add(_t1);ombro.add(_t1)}}
+  // SENTA NA RABETA (giro do topo). Conta feita no plano que passa pelo comprido da prancha e pelas pernas (elas já estão deitadas de lado o quanto a curva pede):
+  // V é o "pra cima" dentro desse plano e B é o "pra trás" (pro lado da rabeta, na horizontal). O quadril fica a 0,4 de perna acima do pé de trás e vai pra trás
+  // até a perna da frente quase esticar (é ela que empurra a prancha); o joelho de trás dobra. O tronco deita uns 40 graus pra TRÁS, contados do "pra cima" do mundo
+  if(sen>0.01){const Lp=Lc+Lk,Lt=0.955*Lp,ph=Math.atan2(hip.z,Math.max(0.05,hip.y-0.1)),Lz=_t1.set(0,Math.cos(ph),Math.sin(ph)),V=V3(U.x,0,0).addScaledVector(Lz,U.dot(Lz));
+    if(V.lengthSq()<1e-4)V.copy(Lz);V.normalize();const B=V3(-1,0,0).addScaledVector(V,V.x);
+    if(B.lengthSq()>0.03){B.normalize();const xm=(toE.x+toD.x)/2,h=clamp(0.42/Math.max(0.6,V.dot(U)),0.42,0.62)*Lp,p0=_t2.set(xm+0.09*s-toD.x,0,-toD.z).addScaledVector(V,h),pb=p0.dot(B),di=pb*pb-p0.lengthSq()+Lt*Lt;
+      const a=clamp(-pb+(di>0?Math.sqrt(di):0),0.1*s,0.55*s),al=_t3.set(xm,toE.y,0).addScaledVector(V,h).addScaledVector(B,a);al.y=Math.max(al.y,0.34*s);
+      {const fo=_t2.set(al.x+0.09*s,al.y,al.z).distanceTo(toD)-Lt;if(fo>0)al.add(_t2.set(toD.x-al.x-0.09*s,toD.y-al.y,toD.z-al.z).setLength(fo))}   // a perna da frente não estica além do que tem
+      const dl=al.sub(hip).multiplyScalar(sen);hip.add(dl);ombro.add(dl);
+      const d=_t1.subVectors(ombro,hip),len=d.length(),Bu=_t2.set(-1,0,0).addScaledVector(U,U.x);
+      if(Bu.lengthSq()>0.03){Bu.normalize();d.multiplyScalar(1/len).lerp(_t3.copy(U).multiplyScalar(0.77).addScaledVector(Bu,0.64),sen).normalize();ombro.copy(hip).addScaledVector(d,len)}}}
   // joelhos: o de trás dobra pra dentro (fica entre o pé e o quadril, como em surfista de verdade); o da frente fica em cima do pé da frente. Na rasgada (jd) o joelho de trás cai pro bico, quase na prancha
-  const joe=ik2(V3(hip.x-0.09*s,hip.y,hip.z),toE,Lc,Lk,V3(xb?0.05+0.9*jd:-0.35,-0.5*jd,1-0.45*jd)),jod=ik2(V3(hip.x+0.09*s,hip.y,hip.z),toD,Lc,Lk,V3(xb?0.5:0.35,0,1));
+  const joe=ik2(V3(hip.x-0.09*s,hip.y,hip.z),toE,Lc,Lk,V3(xb?0.05+0.9*jd+0.5*sen:-0.35,-0.5*jd+0.6*sen,1-0.45*jd-0.4*sen)),jod=ik2(V3(hip.x+0.09*s,hip.y,hip.z),toD,Lc,Lk,V3(xb?0.5:0.35,0,1));
   osso(p.canE,toE,joe);osso(p.coxaE,joe,V3(hip.x-0.09*s,hip.y,hip.z));osso(p.canD,toD,jod);osso(p.coxaD,jod,V3(hip.x+0.09*s,hip.y,hip.z));
   p.joelhoE.position.copy(joe);p.joelhoD.position.copy(jod);p.tornE.position.copy(toE);p.tornD.position.copy(toD);
   p.peE.position.set(pe1.x-0.02,0.11,0.02);p.peD.position.set(pe2.x+0.02,0.11,0.02);
@@ -54,7 +65,7 @@ function posaSurfista(agacha,incl,bracos,giro,alcance,pega,so){giro=giro||0;alca
   p.ombE.position.copy(_t2);p.ombD.position.copy(_t3);
   // braços baixos: o da frente (D) aponta pro bico na altura do quadril, o de trás (E) fica dobrado do lado do corpo, com a mão na frente.
   // "sobe" vai de -0.4 (caídos) a 1 (um pouco abaixo do ombro, nunca acima): cresce com o equilíbrio (bracos), com o balanço de cada braço (bE, bD) e com o alcance
-  const ab=0.29*s,oE=_t2.clone(),oD=_t3.clone();let cE,mE,cD,mD;
+  const ab=0.29*s,oE=_t2.clone(),oD=_t3.clone();let cE,mE,cD,mD,gbx=0;
   if(E.uE!==undefined){   // braços soltos (animação do jogo): cada braço tem a sua altura u. -0.4 caído ao lado do corpo, 0 solto e um pouco afastado, 1 aberto em T, 2 esticado pra cima
     const p4=(u,a,b,c,d)=>(u<0?b.lerp(a,Math.min(1,-u/0.4)):u<1?b.lerp(c,u):c.lerp(d,Math.min(1,u-1))).setLength(ab),puxa=(v,x,y,z,k)=>v.lerp(_d.set(x,y,z).setLength(ab),k).setLength(ab);
     const uE=clamp(E.uE,-0.4,2),uD=clamp(E.uD,-0.4,2),tras=clamp(E.tras||0,0,1),fr=clamp(alcance,0,1);
@@ -65,6 +76,11 @@ function posaSurfista(agacha,incl,bracos,giro,alcance,pega,so){giro=giro||0;alca
     if(fr>0){puxa(aD,0.8,-0.5,0.3,fr);puxa(fD,0.93,-0.1,0.34,fr)}              // braço da frente apontando pra onde vai (mão acima do cotovelo, não um pau reto)
     if(dob>0){puxa(aD,0.52,-0.7,0.5,0.85*dob);puxa(fD,0.3,-0.93,0.22,0.85*dob);puxa(aE,-0.86,-0.38,-0.22,0.8*dob);puxa(fE,-0.92,-0.16,0.12,0.8*dob)}   // cavada dobrada: mão da frente desce pra água, braço de trás abre pra trás e pra fora, como asa
     const agD=clamp(E.agD||0,0,1);if(agD>0){puxa(aD,0.4,-0.76,0.52,agD);puxa(fD,0.22,-0.92,0.34,agD)}   // rasgada: a mão da frente desce pra água, do lado de dentro da curva
+    {const abT=clamp(E.abT||0,0,1),eng=clamp(E.ant||0,0,1),ld=E.lado||1;
+      if(abT>0){puxa(aE,-0.97,-0.2,-0.05,abT);puxa(fE,-0.95,-0.12,0.2,abT);puxa(aD,0.97,-0.2,0.02,abT);puxa(fD,0.96,-0.1,0.2,abT)}   // saída da cavada: braços abertos em T
+      if(eng>0){puxa(aE,-0.8,0.3,-0.3,eng);puxa(fE,0.72,0.5,0.35,eng);puxa(aD,0.9,-0.25,0.3,0.7*eng);puxa(fD,0.93,-0.15,0.3,0.7*eng)}   // engatilha: o cotovelo de trás sobe dobrado, punho perto da cabeça; o braço da frente fica esticado
+      if(sen>0){puxa(aE,-0.3,0.94,-0.05,0.85*sen);puxa(fE,-0.15,0.98,0.05,0.85*sen);puxa(aD,0.92,-0.3,0.18*ld,sen);puxa(fD,0.95,-0.22,0.16*ld,sen)}   // giro do topo: braço de trás reto pro céu, o da frente esticado apontando o destino
+      gbx=-ld*(0.8*abT+0.5*eng)}
     puxa(fE,-0.15,-0.25,0.95,0.16*(E.dE||0));puxa(fD,0.3,-0.3,0.9,0.16*(E.dD||0));                      // os cotovelos dobram e soltam um pouco o tempo todo
     cE=oE.clone().add(aE);mE=cE.clone().add(fE);cD=oD.clone().add(aD);mD=cD.clone().add(fD)}
   else{const sobe=(b,ex)=>clamp(0.05+1.2*(bracos-0.14)+1.1*b+ex,-0.4,1),uE=sobe(E.bE||0,0),uD=sobe(E.bD||0,alcance-0.3*Math.max(0,giro-0.4));   // modo antigo (retrato e menu): braços baixos
@@ -77,7 +93,7 @@ function posaSurfista(agacha,incl,bracos,giro,alcance,pega,so){giro=giro||0;alca
   osso(p.bracoE,oE,cE);osso(p.bracoD,oD,cD);osso(p.anteE,cE,mE);osso(p.anteD,cD,mD);
   p.cotE.position.copy(cE);p.cotD.position.copy(cD);p.maoE.position.copy(mE);p.maoD.position.copy(mD);
   // quad: o quadril também abre um pouco pro bico (ninguém surfa com o corpo todo de lado)
-  if(xb){const J={hip,ombro,joe,jod,toE,toD,oE,oD,cE,cD,mE,mD,agacha,giro,pega,borda:bordaP,quad:0.2+0.2*giro,U,dob};if(so)return J;C3.ultJ=J;posaXbot(p,J)}   // so: só devolve a pose (a levantada mistura ela com a remada)
+  if(xb){const J={hip,ombro,joe,jod,toE,toD,oE,oD,cE,cD,mE,mD,agacha,giro,pega,borda:bordaP,quad:0.2+0.2*giro,U,dob,gbx};if(so)return J;C3.ultJ=J;posaXbot(p,J)}   // so: só devolve a pose (a levantada mistura ela com a remada)
 }
 const _w1=new THREE.Vector3(),_w2=new THREE.Vector3(),_wq=new THREE.Quaternion(),_wq2=new THREE.Quaternion(),_wd=new THREE.Vector3();
 // gira o osso pra que o vetor (osso → filho) aponte na direção dir (no espaço do grupo "corpo")
@@ -94,9 +110,11 @@ function posaXbot(p,J){const x=p.xb,B=x.B,corpo=C3.corpo,sc=x.sc;
   const d=(a,b)=>new THREE.Vector3().subVectors(b,a).normalize();
   if(J.quad)giraOsso(B('pelvis'),_up,J.quad,corpo);
   // tronco e cabeça
-  const tr=d(J.hip,J.ombro);mira(B('Spine'),B('Spine2'),tr,corpo);mira(B('Spine2'),B('Neck'),tr,corpo);
+  // Com o tronco dobrado (cavada) a parte de CIMA da coluna sobe uns 20 graus: o peito abre, o ombro de trás desce e a cabeça sai do meio dos ombros.
+  // (Antes o pescoço é que acompanhava o tronco, e a cabeça ficava encaixada atrás do ombro de trás, que formava um calombo)
+  const Uc=J.U||_up,tr=d(J.hip,J.ombro),dbx=J.dob||0;mira(B('Spine'),B('Spine2'),tr,corpo);mira(B('Spine2'),B('Neck'),dbx>0.01?tr.clone().addScaledVector(Uc,0.5*dbx).normalize():tr,corpo);
   giraOsso(B('Spine'),tr,J.giro*0.4,corpo);giraOsso(B('Spine2'),tr,J.giro*0.6,corpo);
-  const Uc=J.U||_up,kU=tr.dot(Uc),kN=0.32+0.4*(J.dob||0);   // a cabeça fica em pé pelo "pra cima" do mundo (não pela normal da prancha), com um resto da inclinação do tronco. Com o tronco dobrado (cavada) o pescoço acompanha mais, senão a cabeça afunda entre os ombros
+  const kU=tr.dot(Uc),kN=0.32;   // a cabeça fica em pé pelo "pra cima" do mundo (não pela normal da prancha), com um resto da inclinação do tronco
   mira(B('Neck'),B('Head'),V3(Uc.x+(tr.x-Uc.x*kU)*kN,Uc.y+(tr.y-Uc.y*kU)*kN,Uc.z+(tr.z-Uc.z*kU)*kN).normalize(),corpo);
   {const ex=_t1.crossVectors(Uc,tr),l=ex.length();if(l>0.05){ex.multiplyScalar(1/l);giraOsso(B('Head'),ex,-Math.asin(Math.min(1,l))*0.12,corpo)}}
   {const o=clamp((J.olhar!==undefined?J.olhar:(C3.olhar||0))-J.giro,-1.1,1.1);
@@ -114,7 +132,7 @@ function posaXbot(p,J){const x=p.xb,B=x.B,corpo=C3.corpo,sc=x.sc;
   // pés retos na prancha, dedos pro lado do peito
   mira(B('LeftFoot'),B('LeftToeBase'),J.dpD||V3(0.15,-0.25,1).normalize(),corpo);mira(B('RightFoot'),B('RightToeBase'),J.dpE||V3(-0.15,-0.25,1).normalize(),corpo);
   // braços
-  const gb=(v,k)=>v.applyAxisAngle(Uc,J.giro*k*0.7),kE=1-J.pega;   // os braços giram junto com o tronco (menos a mão que segura a borda), em volta da vertical do mundo: em volta da normal da prancha deitada o braço baixo subia
+  const gb=(v,k)=>v.applyAxisAngle(Uc,(J.giro*0.7+(J.gbx||0))*k),kE=1-J.pega;   // os braços giram junto com o tronco (menos a mão que segura a borda), em volta da vertical do mundo: em volta da normal da prancha deitada o braço baixo subia
   mira(B('LeftArm'),B('LeftForeArm'),gb(d(J.oD,J.cD),1),corpo);mira(B('LeftForeArm'),B('LeftHand'),gb(d(J.cD,J.mD),1),corpo);
   mira(B('RightArm'),B('RightForeArm'),gb(d(J.oE,J.cE),kE),corpo);mira(B('RightForeArm'),B('RightHand'),gb(d(J.cE,J.mE),kE),corpo);
   // assenta os pés no deck (J.assenta de 0 a 1: na remada quem manda é a bacia, não os pés)
