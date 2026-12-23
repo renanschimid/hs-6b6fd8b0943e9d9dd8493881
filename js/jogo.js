@@ -143,6 +143,18 @@ const SEC_CAI=0.4,SEC_PEGA=0.25;
 // Onde a seção fica: sorteado no NASCIMENTO da onda (ladoDaOnda, bloco MAR), em lugares fixos ao longo dela. SEC_ARMA: segundos de jogo que ela leva armando (o lip embranquece e engrossa) antes de o lip cair.
 // SEC_GAP: segundos de caminho da frente somados ao intervalo do tipo de pico entre uma seção e a próxima (antes esse tempo era o de a seção nascer e armar na frente do surfista).
 const SEC_ARMA=2.5,SEC_GAP=3;
+// ----- rodada 4
+// FLK, aéreo por gesto: um arrasto rápido no sentido de SUBIR arma o aéreo e a prancha segue sozinha até passar do lip, mesmo com o dedo solto.
+// jan: janela (s) em que a velocidade do dedo é medida. dist: distância mínima do arrasto e vel, velF: velocidade mínima e a do gesto mais forte, tudo em "cursos do dedo" (o curso é a distância que dá a curva máxima; por segundo no caso da velocidade).
+// val: por quanto tempo (s) o gesto feito um pouco cedo ainda vale. meio: até que altura da parede arma (0 = lip, 1 = pé). smin: velocidade mínima da prancha. rampa: ângulo da subida. max: desiste depois desse tempo (s). duplo: intervalo (ms) do toque duplo no teclado e no controle.
+const FLK={jan:0.16,dist:0.5,vel:9,velF:20,val:0.4,meio:0.52,smin:150,rampa:-1.2,max:1.3,duplo:270};
+// MARF, água lisa na frente da onda (distância abaixo do pé, em alturas de onda): o freio entra entre d0 e d1 e chega a k (fração da velocidade por segundo de jogo). vem: o quanto a onda, que continua vindo, alcança mais depressa quem parou lá.
+// volta, vs: empurrão pra quem aponta de novo pra parede e até que velocidade ele leva (o freio quase some pra quem está voltando). parado: segundos parado lá na frente até a vez acabar.
+const MARF={d0:0.3,d1:1,k:2.4,vem:190,volta:700,vs:330,parado:4};
+// TUF, linha certa dentro do tubo de verdade (onda oca). Alturas na parede de 0 (lip) a 1 (pé). meio: centro da faixa. m0, m1: meia largura no tubo apertado e no grande e redondo. bd: quanto cada ponto de tubo da prancha alarga. bal: quanto a faixa encolhe pra quem fica subindo e descendo.
+// manso: em pico que não é de tubo (nota de tubo 3 ou menos) num dia oco, quantas vezes mais tempo de entrada e de folga ele tem (quem só passa manobrando perto da crista não cai numa armadilha).
+// ini: segundos dentro do tubo antes de valer. tol: folga de reação (s). teto, chao: encostou de vez (a folga some depressa). boca: fração da zona em que ainda vale (perto da boca ele já saiu). oca: só vale em onda com esse tanto de oca. seg: quem anda na metade de cima da faixa segura a prancha (freia até essa fração da velocidade por segundo) e fica mais tempo coberto; na metade de baixo ela corre pra boca.
+const TUF={meio:0.65,m0:0.15,m1:0.24,bd:0.006,bal:0.3,ini:0.45,tol:0.35,teto:0.2,chao:1.05,boca:0.8,oca:0.35,seg:1.1,manso:2.6};
 const rr=(a,b,r)=>a+(b-a)*(r===undefined?Math.random():r);
 // ESC: escala da onda acima de 6 pés. eF = expoente da altura da face de 6 a ft2 pés; eF2 = dali pra cima (onda gigante cresce mais);
 // eS = expoente da velocidade da prancha (maxK); sMax = teto dele; eC = expoente da velocidade da crista; gE = expoente da força da gravidade (gk no update)
@@ -340,12 +352,32 @@ function newWave(){
 }
 
 // ----- entrada
-addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' '||e.key==='Enter'){const b=document.querySelector('.card.on button');if(b){e.preventDefault();b.click()}}if(e.key.startsWith('Arrow'))e.preventDefault()});
+addEventListener('keydown',e=>{if(!e.repeat&&(e.key==='ArrowUp'||e.key.toLowerCase()==='w'))flDuplo(e.timeStamp);keys[e.key.toLowerCase()]=true;if(e.key===' '||e.key==='Enter'){const b=document.querySelector('.card.on button');if(b){e.preventDefault();b.click()}}if(e.key.startsWith('Arrow'))e.preventDefault()});
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
 // toque/mouse: guardamos a posição na tela; a direção é medida a partir do surfista projetado (cenario.js: surfistaNaTela)
-cv.addEventListener('pointerdown',e=>{ptr.on=true;ptr.cx=e.clientX;ptr.cy=e.clientY;ptr.y0=e.clientY;if(e.pointerType==='touch')document.body.classList.add('toque');cv.setPointerCapture?.(e.pointerId)});
-cv.addEventListener('pointermove',e=>{if(ptr.on||e.pointerType==='mouse'&&e.buttons){ptr.cx=e.clientX;ptr.cy=e.clientY}});
-for(const ev of['pointerup','pointercancel'])cv.addEventListener(ev,()=>{ptr.on=false});
+cv.addEventListener('pointerdown',e=>{ptr.on=true;ptr.cx=e.clientX;ptr.cy=e.clientY;ptr.y0=e.clientY;ptr.x0=e.clientX;flDedo(e,true);if(e.pointerType==='touch')document.body.classList.add('toque');cv.setPointerCapture?.(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(ptr.on||e.pointerType==='mouse'&&e.buttons){ptr.cx=e.clientX;ptr.cy=e.clientY;flDedo(e)}});
+for(const ev of['pointerup','pointercancel'])cv.addEventListener(ev,e=>{if(ev==='pointerup'&&ptr.on&&e)flDedo(e);ptr.on=false});
+// ----- gesto do aéreo (rodada 4). FL.h: posições recentes do dedo {t (s), x, y}. FL.p: gesto feito e ainda não usado {f: força de 0 a 1, t: hora}. Quem usa é flArma, no update.
+const FL={h:[],p:null,up:-1e9,pad:false};
+// curso do dedo pra medir o gesto: o mesmo da curva, com a sensibilidade pesando um pouco menos (senão na baixa o gesto não caberia na tela)
+function flCurso(){return Math.max(64,H<500?H*0.32:160+(H-500)*0.16)/Math.pow(CTRL.sens,0.7)}
+// velocidade do dedo no sentido de subir, nos últimos "jan" segundos, em cursos por segundo (0 se o arrasto foi curto demais ou de lado)
+function flVel(jan,dmin){const h=FL.h,n=h.length;if(n<2)return 0;const b=h[n-1],R=flCurso(),sg=CTRL.inv?1:-1;let m=0;
+  for(let i=n-2;i>=0;i--){let a=h[i],dt=b.t-a.t,fim=false;
+    if(dt>jan){const q=h[i+1],vao=q.t-a.t,k=vao>0.05?0:clamp((b.t-jan-a.t)/Math.max(1e-4,vao),0,1);a={x:lerp(a.x,q.x,k),y:lerp(a.y,q.y,k)};dt=jan;fim=true}   // dedo parado não manda evento: vão grande quer dizer que ele estava parado ali
+    const dy=(b.y-a.y)*sg;if(dy>=dmin*R&&dy>Math.abs(b.x-a.x)*0.8)m=Math.max(m,dy/R/Math.max(0.035,dt));if(fim)break}
+  return m}
+function flDedo(e,ini){const h=FL.h,tm=(e.timeStamp||performance.now())/1000;if(ini)h.length=0;h.push({t:tm,x:e.clientX,y:e.clientY});while(h.length>40)h.shift();
+  if(ini||mode!=='play'||!P||P.state!=='ride')return;const v=flVel(FLK.jan,FLK.dist);if(v<FLK.vel)return;
+  const f=clamp((v-FLK.vel)/(FLK.velF-FLK.vel),0,1);if(P.fk)P.fk.f=Math.max(P.fk.f,f);else FL.p={f:FL.p?Math.max(FL.p.f,f):f,t:t,dedo:true}}
+// teclado e controle: dois toques rápidos pra subir valem como um gesto médio
+function flDuplo(ms){const q=ms===undefined?performance.now():ms;if(q-FL.up<FLK.duplo&&mode==='play'&&P&&P.state==='ride')FL.p={f:0.5,t:t};FL.up=q}
+// decide se o gesto arma o aéreo. h: altura na parede (0 = lip). g: comando de agora (virar pra baixo depois do gesto cancela: vira batida)
+function flArma(h,g,dt){if(FL.p&&(t<FL.p.t||t-FL.p.t>FLK.val*TS))FL.p=null;
+  if(P.fk){P.fk.t+=dt;if(g>0.3||P.fk.t>FLK.max*TS||P.inTube)P.fk=null}
+  else if(FL.p&&!P.inTube&&!(P.tuS>0)&&P.y<TROUGH&&h<FLK.meio&&P.s>FLK.smin*KV&&Math.cos(P.th)>-0.2&&(Math.sin(P.th)<-0.1||P.s>260*KV)){P.fk={f:FL.p.f,t:0,dedo:FL.p.dedo};FL.p=null}
+  return P.fk}
 function ptrRel(){const s=typeof surfistaNaTela==='function'?surfistaNaTela():{x:W/2,y:H/2};return{dx:(ptr.cx-s.x)*MIR,dy:ptr.cy-s.y}}
 const K=(...k)=>k.some(x=>keys[x]);
 // ----- controle de giro (como nos jogos de surf de celular): deslizar o dedo pra cima/baixo em qualquer lugar gira a prancha;
@@ -386,6 +418,7 @@ function pollPad(){
   let lx=dz(g.axes[0]||0),ly=dz(g.axes[1]||0);
   if(b(14))lx=-1;if(b(15))lx=1;if(b(12))ly=-1;if(b(13))ly=1;
   trackStickRotation(MIR*(g.axes[0]||0),g.axes[1]||0);
+  {const u=ly<-0.6;if(u&&!FL.pad)flDuplo();FL.pad=u||FL.pad&&ly<-0.3}
   GP.lx=lx;GP.ly=ly;GP.rt=g.buttons[7]?g.buttons[7].value:0;GP.lb=b(4);GP.rb=b(5);
   const down=[b(0),b(9),b(12),b(13),b(14),b(15),b(4),b(5),b(1)];
   if(down[0]&&!GP.prev[0]){if(mode==='pico')PC.confirma();else tocarDrop()}
@@ -420,7 +453,10 @@ function spinInput(){
 function airSpin(dt,bd){
   // no ar o mesmo controle gira a prancha. A direção que já vinha apertada na decolagem não conta:
   // só gira se soltar e apertar de novo (ou inverter), pra sair aéreo reto sem querer girar.
+  // saiu pelo gesto: enquanto o dedo ainda está terminando o arrasto, o centro anda junto (o próprio gesto não gira a prancha); parou, dali em diante arrastar gira
+  if(P.fkA){if(ptr.on&&P.airT<0.25&&performance.now()/1000-FL.h[FL.h.length-1].t<0.05&&flVel(0.05,0.05)>2.5){ptr.y0=ptr.cy;ptr.x0=ptr.cx}else P.fkA=false}
   let g=giroIn(dt);if(P.trava){if(Math.abs(g)>0.2&&Math.sign(g)===P.trava)g=0;else P.trava=0}
+  if(ptr.on&&ptr.x0!==undefined){const R=Math.max(64,H*0.32)/CTRL.sens,gx=(ptr.cx-ptr.x0)*MIR/R;if(Math.abs(gx)>0.35&&Math.abs(gx)*R>Math.abs(ptr.cy-ptr.y0))g=clamp(gx*1.2,-1,1)}   // dedo de lado também gira, pro lado em que ele foi
   if(GP.rb)g=1;else if(GP.lb)g=-1;
   return{d:g*spinMax(bd)*0.66*dt,active:Math.abs(g)>0.15}}   // giro mais lento: um 360 pede um aéreo de verdade
 
@@ -476,9 +512,9 @@ function spray(x,y,n,pw,dir,z){
 }
 
 // o que dava pra fazer em cada queda (aparece pequeno junto do motivo)
-const DICA_QUEDA={'crista caiu':'Desça ou ande pra frente antes de ela chegar','espuma te':'Ficou pra trás: fique na parede, à frente da espuma','tubo fechou':'Faltou velocidade pra sair pela boca','seção fechou':'Passe por baixo (tubo) ou saia antes de ela cair',
+const DICA_QUEDA={'teto do tubo':'Desça um pouco: a linha é no meio da parede','pegou na base':'Suba um pouco: embaixo é onde o lip explode','engoliu no tubo':'Ande mais perto da boca: ficou fundo demais','crista caiu':'Desça ou ande pra frente antes de ela chegar','espuma te':'Ficou pra trás: fique na parede, à frente da espuma','tubo fechou':'Faltou velocidade pra sair pela boca','seção fechou':'Passe por baixo (tubo) ou saia antes de ela cair',
   'Caiu do aéreo':'Pouse com a prancha apontada pra onde vai','Girou demais':'Solte o giro antes de completar a volta','cedo demais':'Espere o anel mandar: a onda ainda não te levava','Enterrou o bico':'No drop atrasado, vire assim que ficar em pé','quebrou antes':'Entre mais longe da espuma ou levante antes'};
-function wipe(why){if(P.state==='wipe')return;if(WV.tipo==='reef'&&!WV.pool)why+={coral:' no coral',pedra:' nas pedras'}[WV.fundo]||'';rumble(450,1);if(P.state==='air')P.arT=P.airT;P.wTipo=why.includes('crista')?'crista':why.includes('espuma')?'espuma':why.includes('tubo')?'tubo':why.includes('seção')?'secao':why.includes('Girou')?'giro':why.includes('aéreo')?'aereo':why.includes('bico')?'bico':'queda';P.state='wipe';P.wt=0;P.why=why;fell=true;const dq=Object.keys(DICA_QUEDA).find(k=>why.includes(k));pop('Vaca!',why+(dq?'. '+DICA_QUEDA[dq]:''));popT=2.6;spray(P.x,P.y,40,220,-Math.PI/2)}
+function wipe(why){if(P.state==='wipe')return;if(WV.tipo==='reef'&&!WV.pool)why+={coral:' no coral',pedra:' nas pedras'}[WV.fundo]||'';rumble(450,1);if(P.state==='air')P.arT=P.airT;P.wTipo=why.includes('teto do tubo')||why.includes('pegou na base')?'tubo':why.includes('crista')?'crista':why.includes('espuma')?'espuma':why.includes('tubo')?'tubo':why.includes('seção')?'secao':why.includes('Girou')?'giro':why.includes('aéreo')?'aereo':why.includes('bico')?'bico':'queda';P.state='wipe';P.wt=0;P.why=why;fell=true;const dq=Object.keys(DICA_QUEDA).find(k=>why.includes(k));pop('Vaca!',why+(dq?'. '+DICA_QUEDA[dq]:''));popT=2.6;spray(P.x,P.y,40,220,-Math.PI/2)}
 
 // ----- remada e drop: o medidor anda; aperte/toque na faixa verde pra dropar no tempo certo
 // cedo = remada fraca (sai devagar); na faixa = drop limpo e rápido; tarde = drop atrasado, no alto e perto do lip
@@ -525,6 +561,22 @@ function tocarDrop(){if(mode==='play'&&P&&P.state==='remada')remTap=true}
 addEventListener('keydown',e=>{if(!e.repeat&&[' ','enter','arrowdown','s'].includes(e.key.toLowerCase()))tocarDrop()});
 cv.addEventListener('pointerdown',tocarDrop);
 
+// ----- a linha certa do tubo (rodada 4). Só em onda oca de verdade e só depois de TUF.ini segundos lá dentro: na onda normal o tubo é um instante e nada muda.
+// P.tuboFaixa (pro desenho e pro HUD; null fora do tubo): topo, base = limites da faixa segura; pos = onde ele está (tudo de 0 = lip a 1 = pé da onda);
+// fora: -1 alto demais, 1 baixo demais, 0 na linha; risco: de 0 a 1, quanto da folga já gastou (1 = cai); vale: já está valendo.
+function tuboLinha(dt,d,tz,ly,sn,bd,inTube){const oca=tuboOca(),zona=d>-20&&d<tz*TUF.boca&&throwAt(P.x)>0.25;
+  if(oca<TUF.oca||!(zona||inTube&&!P.tuboSec)){P.tuS=0;P.tuR=0;P.bal=0;P.tuboFaixa=null;return}
+  if(!inTube&&(WV.tubo||3)<=3)P.tuS=0;   // pico que não é de tubo: quem sai por cima saiu, não conta como teto
+  if(inTube&&!P.tuboSec)P.tuS=(P.tuS||0)+dt;
+  if(!(P.tuS>0)){P.tuboFaixa=null;return}
+  P.bal=(P.bal||0)+(Math.abs(sn)-(P.bal||0))*Math.min(1,dt*2.2);
+  const h=(P.y-ly)/Math.max(1,TROUGH-ly),rd=0.5*clamp(((WV.hollow||1)-1)/0.5,0,1)+0.5*clamp((FACE-300)/140,0,1);
+  const m=(lerp(TUF.m0,TUF.m1,rd)+(bd.t-5)*TUF.bd)*(1-TUF.bal*sstepJ((P.bal-0.3)/0.45)),topo=TUF.meio-m,base=TUF.meio+m,mans=lerp(TUF.manso,1,clamp((WV.tubo||3)-3,0,1)),vale=zona&&P.tuS>TUF.ini*mans*TS;
+  const fora=h<topo?-1:h>base?1:0,e=fora<0?topo-h:fora>0?h-base:0,volta=fora<0?sn>0.3:sn<-0.3;
+  if(vale&&fora)P.tuR=(P.tuR||0)+dt*((1+clamp(e/0.12,0,2))*(volta?0.5:1)+(mans<1.5&&(h<TUF.teto||h>TUF.chao)?4:0));else P.tuR=Math.max(0,(P.tuR||0)-dt*2);
+  const risco=clamp(P.tuR/(TUF.tol*mans*TS),0,1),q=P.tuboFaixa||(P.tuboFaixa={});q.topo=topo;q.base=base;q.pos=h;q.fora=fora;q.risco=risco;q.vale=vale;
+  if(risco>=1)wipe(fora<0?'Bateu no teto do tubo':'O lip te pegou na base')}
+
 // ----- física
 function update(dt){
   t+=dt;
@@ -543,7 +595,12 @@ function update(dt){
     if(P.fim>FIM_T*TS)endWave(P.fimWhy);
   }else if(P.state==='ride'){
     GP.rotBuf=0;
-    const g=giroIn(dt),ly=lipY(P.x);
+    let g=giroIn(dt);const ly=lipY(P.x),hF=(P.y-ly)/Math.max(1,TROUGH-ly);
+    // aéreo armado pelo gesto: a prancha sobe sozinha até passar do lip (rampa) e não morre no caminho
+    if(flArma(hF,g,dt)){g=clamp(ang(P.th,FLK.rampa)*3,-1,1);P.s=Math.max(P.s,190*KV)}
+    // dentro do tubo de verdade, sem comando, a prancha assenta na linha (quem segura uma linha estável passa)
+    else if(P.inTube&&P.tuS>0&&Math.abs(g)<0.12&&Math.cos(P.th)>0.3)P.th+=ang(P.th,clamp((TUF.meio-hF)*1.2,-0.22,0.22))*Math.min(1,dt*3);
+    const fMar=sstepJ(((P.y-TROUGH)/FACE-MARF.d0)/(MARF.d1-MARF.d0));   // 0 na parede e no pé dela, 1 na água lisa lá na frente
     // a prancha entra e sai da curva com um pouquinho de peso (não trava nem para seca)
     P.w=(P.w||0)+(g*bd.turn*TURN_K-(P.w||0))*Math.min(1,dt*16);P.th+=P.w*dt;P.tr=P.w;
     // ângulo da curva atual (aparece ao lado do velocímetro): soma enquanto gira pro mesmo lado
@@ -555,8 +612,9 @@ function update(dt){
     let ac=-arr*P.s;if(P.turbT>0){P.turbT-=dt;ac-=TURB_A*(P.turb||0)*P.s}const naFace=P.y<TROUGH-2;
     if(naFace)ac+=(sn>0?FIS.desce*bd.acc*WV.push*gk:FIS.sobe)*KV*sn;                 // desce ganhando, sobe perdendo (sem tranco)
     const oca=tuboOca(),boca=P.inTube?sstepJ(d/(WV.tubeZ*(0.85+0.03*bd.t))):1,pk=Math.min(1,pushK(d)*FIS.folga)*lerp(lerp(TUBO_PUSH,TUB.push,oca),1,boca)*lerp(FIS.pushAlto,1,sstepJ((P.y-ly)/Math.max(1,(TROUGH-ly)*FIS.altoH)));
-    ac+=fE*80*KV*Math.max(0,(pk-PUSH_MIN)/(1-PUSH_MIN));if(naFace&&P.y>lipY(P.x)+8)ac+=fE*110*KV*WV.push*gk*pk;   // a onda empurra, e empurra menos longe da crista (no ombro a prancha perde embalo e a onda alcança) e no fundo do tubo
+    ac+=fE*80*KV*(1-fMar)*Math.max(0,(pk-PUSH_MIN)/(1-PUSH_MIN));if(naFace&&P.y>lipY(P.x)+8)ac+=fE*110*KV*WV.push*gk*pk;   // a onda empurra, e empurra menos longe da crista (no ombro a prancha perde embalo e a onda alcança) e no fundo do tubo
     if(P.inTube&&!P.tuboSec)ac-=TUB.arr*oca*(1-boca)*P.s;   // fundo do tubo de onda oca: a espuma segura um pouco (some na boca). É da onda: depende só de onde ele está em relação à quebra
+    if(P.inTube&&P.tuboFaixa)ac-=TUF.seg*clamp((WV.tubo||3)-3,0,1)*clamp((TUF.meio-hF)/Math.max(0.05,TUF.meio-P.tuboFaixa.topo),0,1)*P.s;   // linha alta dentro do tubo: segura e deixa a cortina passar por ele
     if(GP.rt>0.1&&naFace)ac+=150*KV*GP.rt;
     P.tb=Math.max(P.inTube?0.22*(1-oca):0,(P.tb||0)-dt*0.055);if(P.inTube)ac+=75*KV*sstepJ((boca-0.45)/0.5);if(P.cu>0){const a=Math.min(P.cu,P.cur*dt);P.s+=a;P.cu-=a}     // perto da boca a parede volta a empurrar (embalo de saída) e o teto sobe por um tempo. Saída boa de tubo fundo: o cuspe entra em 0,2 s
     {const wr=Math.min(1.2,Math.abs(P.w)/(bd.turn*TURN_K));ac-=FIS.curva*wr*wr*P.s*(1.3-0.06*bd.e)}   // curva custa embalo de forma contínua: quanto mais fechada e mais rápida, mais perde (prancha estável perde menos)
@@ -565,10 +623,13 @@ function update(dt){
     const tetoN=bd.max*KV*WV.maxK*(1+(P.tb||0));
     P.s=clamp(P.s,40*KV,tetoN);
     P.x+=cs*P.s*dt;P.y+=sn*P.s*dt;
-    // mar aberto na frente da onda: não tem parede. Sem a onda empurrando a prancha vai perdendo o embalo,
-    // e a onda vem chegando por trás até te pegar de novo.
-    if(P.y>TROUGH){const fl=clamp((P.y-TROUGH)/(FACE*0.3),0,1);P.s-=(50+0.3*P.s)*fl*dt;P.y-=150*KV*dt;P.frente=P.y>TROUGH+FACE*0.5;   // perto do pé da onda quase não freia (dá pra cavar e sair do tubo)
-      arm.flat=P.frente?(arm.flat||0)+dt*(P.s<60*KV?1:0.55):Math.max(0,(arm.flat||0)-dt*1.5);if(arm.flat>1.6)sai('Saiu da onda pela frente')}else{P.frente=false;arm.flat=Math.max(0,(arm.flat||0)-dt*2)}
+    // Água lisa na frente da onda (rodada 4): saiu do alcance da onda, a prancha freia forte e aos poucos, sem ir embora, e continua virando. A onda segue vindo: alcança quem parou,
+    // e apontar de volta pra parede devolve a velocidade. A vez só acaba se a onda passar por ele ou se ele ficar parado lá.
+    if(P.y>TROUGH){const off=(P.y-TROUGH)/FACE,fl=clamp(off/0.3,0,1);P.s-=((50+0.3*P.s)*fl+MARF.k*fMar*P.s)*(sn<-0.2?0.3:1)*dt;P.y-=(150+MARF.vem*fMar)*KV*dt;P.frente=off>0.35;if(P.frente)P.foiMar=1;
+      if(P.foiMar&&sn<-0.2)P.s=Math.max(P.s,Math.min(MARF.vs*KV,P.s+MARF.volta*KV*dt));
+      P.s=Math.max(P.s,40*KV);arm.flat=off>0.12&&P.s<70*KV?(arm.flat||0)+dt/TS:Math.max(0,(arm.flat||0)-dt);
+      if(off>0.12&&d<-FACE*0.2)sai('A onda passou por você');else if(arm.flat>MARF.parado)sai('Parou na frente da onda')}
+    else{if(P.foiMar&&(P.s>MARF.vs*KV||P.y<TROUGH-FACE*0.35))P.foiMar=0;if(P.foiMar)P.s=Math.min(MARF.vs*KV,P.s+MARF.volta*KV*dt);P.frente=false;arm.flat=Math.max(0,(arm.flat||0)-dt*2)}
     // drop bem atrasado: a parede está em pé demais. Quem chega no pé da onda ainda apontando reto pra baixo enterra o bico; qualquer virada antes disso salva
     if(P.tarde){if(sn<0.6||t-(P.t0||0)>1.8)P.tarde=0;else if(P.tarde>TARDE_RISCO&&sn>0.9&&P.y>TROUGH-FACE*0.1)wipe('Enterrou o bico no drop')}
     // drop cedo demais: a onda ainda não levantava ninguém; ele fica em pé, a prancha para e ele cai
@@ -576,17 +637,18 @@ function update(dt){
     // lip: quem chega no topo já virando pra baixo BATE no lip e volta (batida); quem chega reto ou puxando pra cima sai pro aéreo,
     // em qualquer velocidade; quem chega de lado segura no lip (floater)
     if(P.y<ly+6&&sn<0){
-      const u=-P.s*sn,steep=(TROUGH-ly)/FACE,wv=LIP_VIRA*bd.turn*TURN_K,vira=P.w>wv||(P.ls<0&&P.w<-wv);   // vira: já está girando com o comando de descer (ou, se vinha andando pro lado da espuma, girando pra qualquer lado). Girar pra cima andando pra frente é puxar o aéreo
+      const u=-P.s*sn,steep=(TROUGH-ly)/FACE,wv=LIP_VIRA*bd.turn*TURN_K,vira=!P.fk&&(P.w>wv||(P.ls<0&&P.w<-wv));   // vira: já está girando com o comando de descer (ou, se vinha andando pro lado da espuma, girando pra qualquer lado). Girar pra cima andando pra frente é puxar o aéreo
       if(vira){const dw=P.w>0?1:-1,falta=(((dw>0?0.9:Math.PI-0.9)-P.th)*dw%TAU+TAU)%TAU;   // o lip empurra o bico de volta pra baixo, no sentido em que a prancha já gira
         P.y=ly+6;P.s-=30*KV*dt;if(falta<Math.PI*1.2)P.th+=dw*Math.min(falta,1.2)*LIP_PIVO*dt;
         if(arm.lip?!arm.lip.hit:P.s>170*KV){arm.lip=arm.lip||{t:t,s:P.s};arm.lip.hit=1;arm.lip.st=-sn;arm.lip.top=0;spray(P.x,P.y,16,230,-Math.PI/2)}}   // tocou o lip: marca a batida e solta um leque de spray
-      else if(u>70*KV*bd.air&&sn<-0.22&&steep>0.35){   // passou do lip subindo: sai aéreo em qualquer velocidade (pequeno se devagar, grande se rápido)
+      else if((u>70*KV*bd.air||P.fk)&&sn<-0.22&&steep>0.35){   // passou do lip subindo: sai aéreo em qualquer velocidade (pequeno se devagar, grande se rápido)
         P.state='air';P.th0=P.th;P.vx=Math.abs(ang(P.th,-Math.PI/2))<0.95?Math.max(cs*P.s*0.85,WV.curlV*1.05):cs*P.s*0.85;   // no ar ele acompanha a onda, não fica pra trás da crista
-        const us=Math.max(u,150*KV),pux=1+FIS.arPux*sstepJ((-(P.g||0)-0.2)/0.6);P.vy=-Math.min(0.5*GRAV*AIR_TMAX*TS,(us>AIR_U0?AIR_U0+(us-AIR_U0)*AIR_UK:us)*FIS.arK*pux*AIR_SZ()*clamp(1.75-0.8*bd.air,0.55,1.1));P.ac=0;P.top=P.y;P.tr=0;P.lipD=d;   // puxando pra cima na saída, o aéreo sai maior
-        P.arc=Math.atan2(P.vy,P.vx);P.rel=ang(P.arc,P.th);P.rb=P.rel;P.gir=0;P.alvo=null;P.forc=0;P.vai=0;P.spin=0;P.trava=Math.abs(P.g||0)>0.2?Math.sign(P.g):0;P.w=0;P.airT=0;
+        const us=Math.max(u,150*KV),pux=1+FIS.arPux*(P.fk?P.fk.f:sstepJ((-(P.g||0)-0.2)/0.6));P.vy=-Math.min(0.5*GRAV*AIR_TMAX*TS,Math.max(P.fk?0.5*GRAV*TS*(0.84+0.1*P.fk.f):0,(us>AIR_U0?AIR_U0+(us-AIR_U0)*AIR_UK:us)*FIS.arK*pux*AIR_SZ()*clamp(1.75-0.8*bd.air,0.55,1.1)));P.ac=0;P.top=P.y;P.tr=0;P.lipD=d;   // puxando pra cima na saída, o aéreo sai maior
+        P.arc=Math.atan2(P.vy,P.vx);P.rel=ang(P.arc,P.th);P.rb=P.rel;P.gir=0;P.alvo=null;P.forc=0;P.vai=0;P.spin=0;P.trava=Math.abs(P.g||0)>0.2?Math.sign(P.g):0;P.w=0;P.airT=0;P.tuS=0;P.tuR=0;P.tuboFaixa=null;P.fkA=!!(P.fk&&P.fk.dedo&&ptr.on);if(P.fkA){P.trava=0;ptr.y0=ptr.cy}P.arF=P.fk?P.fk.f:-1;P.fk=null;FL.p=null;ptr.x0=ptr.cx;   // arF: força do gesto (0 a 1) ou -1 se saiu sem gesto
         GP.rotBuf=0;GP.rotT=9;
         spray(P.x,P.y,30,200,-Math.PI/2);
       }
+      else if(P.fk&&steep>0.35)P.y=ly+6;
       else{P.y=ly+6;P.s-=60*KV*dt;P.th+=ang(P.th,cs>=0?0.2:Math.PI-0.2)*4*dt}
     }
     // detecção de manobras
@@ -613,6 +675,7 @@ function update(dt){
     const inTube=(d>-20&&d<tz&&P.y>ly+FACE*0.3&&throwAt(P.x)>0.25)||tuboSec;
     if(inTube){P.tbMin=Math.min(arm.tube>0?P.tbMin:9,d/tz);arm.tube+=dt}else{if(P.inTube&&!P.tuboSec&&d>=tz*0.97&&P.y>ly+FACE*0.3){const kc=sstepJ((arm.tube/TS-TUBO_CUSPE_T0)/(TUBO_CUSPE_T1-TUBO_CUSPE_T0))*sstepJ((TUBO_CUSPE_D-P.tbMin)/0.25);if(kc>0.05){P.cu=TUBO_CUSPE*kc*Math.pow(Math.max(1,WV.maxK),0.35);P.cur=P.cu/0.23;P.tb=Math.max(P.tb||0,TUBO_TETO);spray(P.x,P.y,18,260,Math.PI)}}if(arm.tube>0.5)add('Tubo',(1.3+Math.min(arm.tube,WV.tubeMax)*1.15)*WV.tubeK*(0.85+0.03*bd.t));arm.tube=0}
     P.inTube=inTube;P.tuboT=arm.tube/TS;P.flo=arm.float>0?arm.float/TS:0;P.cut=arm.cut?(t-arm.cut.t)/TS:0;   // campos pra animação: segundos de tubo, de floater e de rasgada em andamento
+    tuboLinha(dt,d,tz,ly,sn,bd,inTube);if(P.state!=='ride')return;
     if(Math.abs(P.tr)>1.5&&P.s>170*KV)spray(P.x-cs*14,P.y-sn*14,Math.min(6,Math.abs(P.tr)*P.s/(260*KV))|0,P.s*0.5,P.th+Math.PI+(P.tr>0?-1.3:1.3));
     P.trail.push({x:P.x-cs*22,y:P.y-sn*22});if(P.trail.length>40)P.trail.shift();
     // estatística da onda (velocidade média e tempo "parado" pra fluidez)
@@ -627,7 +690,7 @@ function update(dt){
     const ze=WV.eat-marg,zc=30-marg*0.6;
     if(d<ze&&P.y<TROUGH+FACE*0.12)P.espT=(P.espT||0)+dt*(1+clamp((ze-d)/30,0,4));else P.espT=Math.max(0,(P.espT||0)-dt*3);   // no mar aberto, longe da onda, a espuma ainda não chegou
     if(d<zc&&P.y<ly+FACE*0.3&&sn<0.25)P.criT=(P.criT||0)+dt*(1+clamp((zc-d)/35,0,4));else P.criT=Math.max(0,(P.criT||0)-dt*3);   // quem já virou pra baixo está descendo junto com o lip: escapa
-    if(P.espT>FIS.espumaT)wipe(P.inTube||arm.tube>0.3?'O tubo fechou em você':'A espuma te engoliu');
+    if(P.espT>FIS.espumaT)wipe(P.tuS>0?'A espuma te engoliu no tubo':P.inTube||arm.tube>0.3?'O tubo fechou em você':'A espuma te engoliu');
     else if(P.criT>FIS.cristaT)wipe('A crista caiu em você');
     if(d>1500&&P.s<70*KV)sai('Você saiu da onda');
   }else if(P.state==='air'){
@@ -707,7 +770,7 @@ function hudTick(){const s=Math.max(0,Math.ceil((WV.len-t)/TS));if(s!==lastSec){
   const fr=!!P.frente,ha=$('hAng');ha.textContent=fr?'na frente da onda':P.state==='ride'&&(P.gt||0)<0.7&&(P.ga||0)>0.4?Math.round(P.ga*57.3)+'°':'';
   if(fr!==HV.fr){HV.fr=fr;ha.classList.toggle('av',fr)}   // o aviso "na frente da onda" vai em amarelo (o ângulo da curva continua claro)
   const ar=P.state==='air',tb=P.state==='ride'&&arm.tube>0.15;$('vx').classList.toggle('on',ar||tb);
-  if(ar||tb){$('hAr').textContent=(ar?P.airT||0:arm.tube/TS).toFixed(1)+'s';$('hArL').textContent=ar?'ar':'tubo'}
+  if(ar||tb){$('hAr').textContent=(ar?P.airT||0:arm.tube/TS).toFixed(1)+'s';const tf=P.tuboFaixa,av=!ar&&tf&&tf.vale?tf.fora:0;$('hArL').textContent=ar?'ar':av<0?'desce':av>0?'sobe':'tubo';if(av!==HV.tv){HV.tv=av;$('vx').classList.toggle('av',!!av)}}
   // seção que vai fechar ainda fora da tela: setinha na borda da frente da tela, na altura da crista (quem calcula é camera(), em cenario.js)
   const sf=typeof C3!=='undefined'&&mode==='play'?C3.secFora:null,sx=$('sx');
   if(sx){if(!!sf!==HV.sx){HV.sx=!!sf;sx.classList.toggle('on',HV.sx)}

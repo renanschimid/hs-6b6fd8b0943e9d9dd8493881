@@ -546,7 +546,7 @@ body:not(.haspad) #cMapa .xb,body:not(.haspad) #mapLeg .pd{display:none}
 #vc.sobe b{color:#b6f3ad}#vc.cai b{color:#ffb4c0}
 #vc span.av{color:var(--am);opacity:1;text-shadow:0 1px 0 rgba(13,13,15,.8),0 0 4px rgba(13,13,15,.6)}
 #vx{position:fixed;left:calc(max(14px,env(safe-area-inset-left)) + 4px);bottom:116px;width:48px;height:48px;border-radius:50%;border:2px solid rgba(237,230,214,.5);background:rgba(13,13,15,.2);display:none;align-items:center;justify-content:center;flex-direction:column;color:var(--es);pointer-events:none;text-shadow:0 1px 0 rgba(13,13,15,.4)}
-#vx.on{display:flex}#vx b{font:800 15px/1 var(--info);font-variant-numeric:tabular-nums}#vx i{font:800 7px/1 var(--info);font-style:normal;letter-spacing:.12em;text-transform:uppercase;opacity:.8;margin-top:2px}
+#vx.on{display:flex}#vx.av{border-color:#ffd23f;color:#ffd23f}#vx.av i{font-size:10px;opacity:1}#vx b{font:800 15px/1 var(--info);font-variant-numeric:tabular-nums}#vx i{font:800 7px/1 var(--info);font-style:normal;letter-spacing:.12em;text-transform:uppercase;opacity:.8;margin-top:2px}
 #gi{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:26px;width:3px;height:84px;background:rgba(237,230,214,.35);border-radius:2px;pointer-events:none}
 #gi i{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px;border-radius:50%;background:var(--es);box-shadow:0 1px 0 rgba(13,13,15,.5)}
 #spd{display:none!important}
@@ -763,9 +763,9 @@ body.storm button.storm:focus{background:var(--foc);color:var(--nk)}
     <li><b>Dropar:</b> toque (ou espaço / <span class="xb a">A</span>) quando o ponteiro do anel chegar na faixa verde.</li>
     <li><b>Virar:</b> deslize o dedo em qualquer lugar da tela. <b>Pra baixo a prancha sobe a onda, pra cima ela desce</b> (dá pra inverter no botão aqui embaixo). Quanto mais longe você desliza, mais fechada a curva. Soltou, ela segue reto.</li>
     <li><b>Teclado:</b> ↑ ou W sobe, ↓ ou S desce. <b>Controle:</b> analógico <span class="xb sh">L</span> pra cima e pra baixo.</li>
-    <li><b>Aéreo:</b> pegue velocidade embaixo, suba reto e passe do lip. No ar, o mesmo controle gira a prancha: solte e deslize de novo pra girar. Solte antes de cair que ela se endireita.</li>
+    <li><b>Aéreo:</b> perto do lip, dê um arrasto rápido no sentido de subir e pode soltar: a prancha decola sozinha (mais rápido = mais alto). No teclado e no controle, dois toques rápidos pra subir. No ar, o mesmo controle gira a prancha: solte e deslize de novo pra girar. Solte antes de cair que ela se endireita.</li>
   </ul>
-  <p class="muted">Manobras: cavada no pé da onda, batida no lip (vertical vale mais), rasgada, floater por cima da seção quebrando, tubo (fique logo à frente da espuma, embaixo do lip que joga) e aéreo. Perto da espuma vale mais; repetir vale menos.</p>
+  <p class="muted">Manobras: cavada no pé da onda, batida no lip (vertical vale mais), rasgada, floater por cima da seção quebrando, tubo (fique logo à frente da espuma, embaixo do lip que joga, numa linha firme no meio da parede: teto, base e espuma derrubam) e aéreo. Perto da espuma vale mais; repetir vale menos.</p>
   <p class="muted">Julgamento (regras do circuito mundial): 5 juízes dão de 0 a 10, a maior e a menor nota saem e vale a média das 3 do meio. Eles olham velocidade, potência, fluidez, variedade e dificuldade. Na bateria valem as 2 melhores ondas.</p>
   <p class="muted">O mar muda a cada 4 minutos (pequeno e mexido, normal, clássico, série grande, fechadeira). O modo tempestade deixa a onda perfeita: grande, oca, limpa e sem fechar.</p>
   <p class="muted ajNota">Ajuste: a comissão técnica usa lendas reais do surf em papel de homenagem (falas inventadas pro jogo). Dá pra trocar por versões fictícias no botão "Comissão técnica".</p>
