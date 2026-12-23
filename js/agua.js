@@ -15,7 +15,7 @@ function materialAgua(o){o=o||{};
       uCeuA:{value:new THREE.Color('#7fa6c6').convertSRGBToLinear()},uCeuH:{value:new THREE.Color('#b3cde1').convertSRGBToLinear()},
       uCor:{value:o.cor?new THREE.Color(o.cor).convertSRGBToLinear():new THREE.Color(1,1,1)},uNeb:{value:new THREE.Color('#b9c8d2').convertSRGBToLinear()},
       uNebP:{value:new THREE.Vector2(50,300)},uOpac:{value:o.opac||1},uPintas:{value:o.pintas?1:0},uMarola:{value:o.marola||0.35},uEsc:{value:o.esc||1},uMarB:{value:o.marolaB||o.marola||0.35},uEscB:{value:o.escB||o.esc||1},uCort:{value:o.cortina?1:0},uEspec:{value:o.espec===undefined?0.45:o.espec},uOff:{value:new THREE.Vector2()},
-      uMarF:{value:o.mar?1:0},uEscX:{value:1},uRisco:{value:o.risco===undefined?0.22:o.risco},uRiscoM:{value:o.riscoM===undefined?0.3:o.riscoM}},
+      uMarF:{value:o.mar?1:0},uRea:{value:new THREE.Vector4(0,0,0,1)},uEscX:{value:1},uRisco:{value:o.risco===undefined?0.22:o.risco},uRiscoM:{value:o.riscoM===undefined?0.3:o.riscoM}},
     vertexShader:`
       attribute float aFoam,aMar,aAlt;varying float vF,vM,vAlt;varying vec3 vC,vN,vW;varying vec2 vU;
       void main(){vF=aFoam;vM=aMar;vAlt=aAlt;
@@ -26,7 +26,7 @@ function materialAgua(o){o=o||{};
         #endif
         vU=uv;vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
     fragmentShader:`
-      uniform float uT,uOpac,uPintas,uMarola,uEsc,uMarB,uEscB,uCort,uEspec,uMarF,uRisco,uRiscoM,uEscX;uniform vec2 uOff;varying float vM,vAlt;uniform vec3 uSol,uSolCor,uCeuA,uCeuH,uCor,uNeb;uniform vec2 uNebP;
+      uniform vec4 uRea;uniform float uT,uOpac,uPintas,uMarola,uEsc,uMarB,uEscB,uCort,uEspec,uMarF,uRisco,uRiscoM,uEscX;uniform vec2 uOff;varying float vM,vAlt;uniform vec3 uSol,uSolCor,uCeuA,uCeuH,uCor,uNeb;uniform vec2 uNebP;
       varying float vF;varying vec3 vC,vN,vW;varying vec2 vU;
       ${AGUA_GLSL_RUIDO}
       vec3 ceu(vec3 r){float k=clamp(r.y*1.6,0.,1.);return mix(uCeuH,uCeuA,k);}
@@ -116,6 +116,8 @@ function materialAgua(o){o=o||{};
           veuC=mix(clamp(0.04+0.2*grosso*smoothstep(0.08,0.4,qa)+0.6*pe+0.8*monte,0.,0.95)*(1.-0.6*somb),espR,rol);
           float al0=mix(0.96,0.82,smoothstep(0.05,0.45,sq));                                   // em cima é a água do lip dobrando (inteira); caindo ela afina e fica meio transparente
           float fio=0.55*r1+0.45*r3,fe=smoothstep(fio*0.95-0.08,fio*0.95+0.1,f);                // pontas (boca e lado já quebrado): o lençol se desfaz em fios
+          // reação perto do surfista (rodada 5): uRea = x na água, altura, força (0 a 1) e raio em metros. A água ali embranquece em tufos, avisando que ele está encostando
+          if(uRea.z>0.01){vec2 dr=vec2(wx-uRea.x,(vW.y-uRea.y)*1.25)/uRea.w;float re=uRea.z*exp(-dot(dr,dr)*1.6)*smoothstep(0.25,0.6,0.5*fbm(vec2(fx*3.2,fy*2.6+uT*2.4))+0.5*ris+0.22*uRea.z);veuC=max(veuC,0.92*re*(1.-0.6*rol));}
           cort=mix(fe*barra*clamp(al0+0.22*(ris-0.5)+0.32*pe+0.3*somb+0.3*monte,0.,0.99),f*0.97,rol);esp=0.;}
         vec3 branco=vec3(0.93,0.96,0.98)*(0.75+0.25*max(dot(N,uSol),0.));
         c*=cRis;c=mix(c,branco*brS,veuC);c=mix(c,branco,esp);

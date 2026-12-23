@@ -111,7 +111,7 @@ PC.fimDaVez=function(why){const n=judge(),nota=sum<0.01?0:mediaWSL(n);
   if(fim)PC.fim=1.7*TS};
 // não chegou a ficar em pé (levantou cedo demais, deixou passar, desistiu, a espuma chegou antes): não conta como onda
 PC.perdeu=function(why){pcVolta();if(!why){popT=0;$('pop').style.opacity=0;pcDica()}else{pop('Sem onda',why);$('pop').classList.remove('nota');popT=1.9*TS;pcDica()}};
-PC.desiste=function(){if(mode==='play'&&!PC.auto&&P&&P.state==='remada'&&!P.perde&&P.rem<REM_OK[0])PC.perdeu('')};
+PC.desiste=function(){if(typeof PAUSA!=='undefined'&&PAUSA.on)return;if(mode==='play'&&!PC.auto&&P&&P.state==='remada'&&!P.perde&&P.rem<REM_OK[0])PC.perdeu('')};
 function pcVolta(){const o=MAR.atual,cam=C3.cam,M=C3.ok?{k:0,T:PCK.VOLTA_T,p0:cam.position.clone(),q0:cam.quaternion.clone(),f0:cam.fov}:null,X=o?o.xp+MAR.lado*camX:0;
   PC.entra();
   // a câmera sai de onde estava (na régua do pico) e recua até a vista de cima; se ele surfou pra longe, sai do lado de lá, sem atravessar o mar inteiro
@@ -125,9 +125,12 @@ PC.escolhe=function(id,X){const o=MAR.ondas.find(q=>q.id===id);if(!o)return{ok:f
   PC.anelM0=P.rem;PC.dicas++;try{localStorage.setItem('haoleDicaPico',PC.dicas)}catch(e){}
   rumble(80,0.3);return r};
 PC.sai=function(){PC.on=false;PC.mg=null;PC.res=null;PC.fim=0;mode='result';pcCls(false);pcVis(true);pcAnelFim();if(typeof posaEspera==='function')posaEspera(0,0);if(P){P.state='ride';P.y=TROUGH-60}$('pop').style.opacity=0;popT=0};
-// botão de sair (só no jogo livre e no treino; bateria de evento vai até o fim, como sempre foi)
-function pcPodeSair(){return LIVRE.on||!(typeof CAR!=='undefined'&&CAR.ctx)}
-PC.pedeSair=function(){if(mode!=='pico'||PC.fim||!pcPodeSair())return;if(LIVRE.on)abrirLivre();else{heat={wave:0,scores:[],rival:0,riv:null};save();PC.sai();if(PICO_ATUAL&&typeof abrirMapa==='function')abrirMapa();else toMenu()}};
+// sair no meio (cartão de pausa, em menu.js): vale no pico e surfando. A sessão ou a bateria é descartada. Jogo livre volta pra escolha de pico; bateria com pico volta pro mapa; sem pico, pro menu.
+// Em bateria de evento da carreira quem avisa que ela será descartada é o cartão de pausa. O evento continua na mesma fase: dá pra tentar de novo pelo mapa.
+PC.sair=function(){const livre=LIVRE.on;PC.sai();if(livre){abrirLivre();return}
+  if(typeof CAR!=='undefined')CAR.ctx=null;heat={wave:0,scores:[],rival:0,riv:null};save();if(PICO_ATUAL&&typeof abrirMapa==='function')abrirMapa();else toMenu()};
+// pollPad (jogo.js) chama isto no botão Start do controle. Quem cuida do Start agora é a pausa (pausaPad, em menu.js), então aqui não faz nada
+PC.pedeSair=function(){};
 
 // ----- relógio da tela do pico (o laço do menu.js chama com segundos de jogo)
 PC.tick=function(dt){t+=dt;MAR.tick(dt);P.x=camX=PC.x0;
@@ -158,8 +161,7 @@ cv.addEventListener('pointermove',e=>{const D=PC.down;if(D&&mode==='pico'){const
 cv.addEventListener('pointerup',e=>{const D=PC.down;PC.down=null;PC.desl=null;if(D&&mode==='pico'&&D.m<=14)PC.toque(e.clientX,e.clientY)});
 cv.addEventListener('pointercancel',()=>{PC.down=null;PC.desl=null});
 addEventListener('keydown',e=>{if(PC.auto||e.repeat)return;const k=e.key.toLowerCase();
-  if(mode==='pico'){if(k===' '||k==='enter'){e.preventDefault();PC.confirma()}else if(k==='escape')PC.pedeSair()}
-  else if(mode==='play'&&k==='escape')PC.desiste()});
+  if(mode==='pico'){if(k===' '||k==='enter'){e.preventDefault();PC.confirma()}}});   // Esc e P abrem a pausa (menu.js)
 const pcLista=()=>MAR.ondas.filter(pcServe).sort((a,b)=>pcZ(b)-pcZ(a));
 // marcador do teclado e do controle: anda ao longo da onda; cima e baixo trocam de onda
 function pcCursor(dt){const C=PC.cur,L=pcLista(),ex=(K('arrowright','d')?1:0)-(K('arrowleft','a')?1:0)||GP.lx,ey=(K('arrowdown','s')?1:0)-(K('arrowup','w')?1:0)||(Math.abs(GP.ly)>0.5?Math.sign(GP.ly):0);
@@ -173,7 +175,7 @@ function pcCursor(dt){const C=PC.cur,L=pcLista(),ex=(K('arrowright','d')?1:0)-(K
   if(ex){const zm=(C3.cam.position.z-pcZ(o))*Math.tan(PCK.FOV*Math.PI/360)*C3.cam.aspect*0.8,xm=(C.x-PC.x0)*GM*XS;PC.pan=clamp(PC.pan,xm-zm,xm+zm);PC.pan=clamp(PC.pan,-PCK.PAN,PCK.PAN);C.x=PC.x0+clamp(xm,PC.pan-zm*1.1,PC.pan+zm*1.1)/(GM*XS)}}
 // ponto de partida do marcador: no ombro bom, um pouco à frente da espuma
 function pcPadrao(o){const s=o.pr.ladoPico||(PC.cur.x<o.xp?-1:1),r=MAR.avalia(o.id,o.xp+s*30);PC.cur.x=o.xp+s*((r.min||o.lados[s].w0+20)+o.face*0.55)}
-PC.confirma=function(){if(mode!=='pico'||PC.fim||PC.mg&&PC.mg.k<0.5)return;const C=PC.cur,o=C.on?MAR.ondas.find(q=>q.id===C.id):null;
+PC.confirma=function(){if(typeof PAUSA!=='undefined'&&PAUSA.on)return;if(mode!=='pico'||PC.fim||PC.mg&&PC.mg.k<0.5)return;const C=PC.cur,o=C.on?MAR.ondas.find(q=>q.id===C.id):null;
   if(!o){const L=pcLista();C.on=true;PC.res=null;C.id=L.length?L[0].id:0;if(L.length)pcPadrao(L[0]);return}   // primeira vez: só mostra o marcador
   const m=PC.miraXY,r=PC.vai(o,C.x);if(!r.ok&&m)pcNao(m.x,m.y)};
 
@@ -184,12 +186,12 @@ function pcMira(){const el=$('pcMira'),C=PC.cur,q=PC.res||(C.on&&C.id?C:null),o=
   const H=pcCrista(o,q.x).h*pcAltura(o);_a.set((q.x-PC.x0)*GM*XS,H*0.7,pcZ(o)-0.2*H).project(C3.cam);const x=(_a.x+1)/2*innerWidth,y=(1-_a.y)/2*innerHeight;PC.miraXY={x,y};
   if(!PC.mOn){PC.mOn=1;el.classList.add('on')}el.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px)';
   const mau=!PC.res&&pcPonto(o,q.x)===null;if(mau!==PC.mMau){PC.mMau=mau;el.classList.toggle('mau',mau)}
-  const tx=PC.res?'Vem nessa · '+Math.max(0,Math.ceil(o.chega-PCK.ESPERA_MAX))+' s':'';if(tx!==PC.mTx){PC.mTx=tx;$('pcMiraT').textContent=tx}}
+  const tx=PC.res?'Vem nessa · '+Math.max(0,Math.ceil(o.chega))+' s':'';if(tx!==PC.mTx){PC.mTx=tx;$('pcMiraT').textContent=tx}}
 let _naoT=0;
-function pcNao(x,y){const e=$('pcNao');e.style.left=x+'px';e.style.top=y+'px';e.classList.remove('on');void e.offsetWidth;e.classList.add('on');clearTimeout(_naoT);_naoT=setTimeout(()=>e.classList.remove('on'),520);rumble(60,0.2)}
-function pcDica(){$('pcDica').classList.toggle('on',PC.dicas<4&&!PC.res&&!PC.fim&&popT<=0);$('bPcSair').style.display=pcPodeSair()?'':'none'}
+function pcNao(x,y){const e=$('pcNao');e.style.left=x+'px';e.style.top=y+'px';e.classList.remove('on');void e.offsetWidth;e.classList.add('on');clearTimeout(_naoT);_naoT=setTimeout(()=>e.classList.remove('on'),720);rumble(60,0.2)}
+function pcDica(){$('pcDica').classList.toggle('on',PC.dicas<4&&!PC.res&&!PC.fim&&popT<=0)}
 // melhores ondas da sessão (jogo livre) ou as ondas desta bateria
-function pcNotas(){const a=heat.scores,L=LIVRE.on?[...a].sort((x,y)=>y-x).slice(0,5):a,e=$('pcNotas');e.classList.toggle('on',L.length>0);e.innerHTML='';if(!L.length)return;
+function pcNotas(){const a=heat.scores,L=LIVRE.on?(typeof melhoresOndas==='function'?melhoresOndas(5):a.filter(x=>x>=0.3).sort((x,y)=>y-x).slice(0,5)):a,e=$('pcNotas');e.classList.toggle('on',L.length>0);e.innerHTML='';if(!L.length)return;
   const i=document.createElement('i');i.textContent=LIVRE.on?'Melhores':'Suas ondas';e.appendChild(i);const mx=Math.max(...L);for(const x of L){const b=document.createElement('b');b.textContent=x.toFixed(1);if(x===mx)b.className='m';e.appendChild(b)}}
 // ----- anel de espera: o ponteiro anda até a faixa; as fases são espera, prepara e agora
 const ANEL={g:270,on:false,fase:'',tim:0};
@@ -203,14 +205,15 @@ PC.anel=function(on,m){const e=$('anel');on=!!on&&P&&P.state==='remada';document
   if(!ANEL.on||ANEL.m0!==m0){ANEL.on=true;ANEL.m0=m0;e.classList.add('on');$('bDesiste').classList.add('on');const c=2*Math.PI*52,a=ang2(REM_OK[0]),b=ang2(REM_OK[1]);$('anZ').style.strokeDasharray=(b-a)/360*c+' '+c;$('anZ').style.transform='rotate('+(135+a)+'deg)'}
   $('anP').style.transform='rotate('+(135+ang2(mm)).toFixed(1)+'deg)';
   const f=mm<REM_PREP?'espera':mm<REM_OK[0]?'prepara':mm<=REM_OK[1]?'agora':'tarde';
-  if(f!==ANEL.fase){ANEL.fase=f;e.dataset.fase=f;$('anT').textContent={espera:'Espera a onda',prepara:'Prepara',agora:'Agora!',tarde:'Vai, vai!'}[f];if(f==='agora')rumble(60,0.5)}
+  if(f!==ANEL.fase){ANEL.fase=f;e.dataset.fase=f;$('anT').textContent={espera:'Espera a onda',prepara:'Prepara',agora:'Agora!',tarde:'Vai, vai!'}[f];ANEL.seg=-1;if(f==='agora')rumble(60,0.5)}
+  if(f==='espera'&&MAR.atual){const q=Math.max(0,Math.ceil(MAR.atual.chega));if(q!==ANEL.seg){ANEL.seg=q;$('anT').textContent='Espera · '+q+' s'}}
   if(mm>=REM_OK[0])$('bDesiste').classList.remove('on')
   };
 // o anel anda junto com o surfista na tela e nunca fica menor que ele
 PC.anelPos=function(){if(!ANEL.on&&!ANEL.res)return;const s=C3.tela;if(!s||!C3.surf)return;const d=C3.cam.position.distanceTo(C3.surf.position),pm=innerHeight/(2*d*Math.tan(C3.cam.fov*Math.PI/360)),D=clamp(Math.max(innerHeight*0.32,pm*3),110,innerHeight*0.62),y=clamp(s.y-pm*0.25,D/2+36,innerHeight-D/2-34);
   const e=$('anel');e.style.opacity=PC.mg&&!ANEL.res?sstep(0.4,0.75,PC.mg.k):1;e.style.width=e.style.height=D.toFixed(0)+'px';e.style.transform='translate('+(s.x-D/2).toFixed(1)+'px,'+(y-D/2).toFixed(1)+'px)'};
-PC.julga=function(tx,cl){const e=$('anel');ANEL.res=1;ANEL.on=false;ANEL.fase='';e.classList.remove('bom','meio','ruim');e.classList.add('on','res',cl);$('anT').textContent=tx;$('bDesiste').classList.remove('on');PC.ultimo=tx;clearTimeout(ANEL.tim);ANEL.tim=setTimeout(pcAnelFim,800)};
+PC.julga=function(tx,cl){const e=$('anel');ANEL.res=1;ANEL.on=false;ANEL.fase='';e.classList.remove('bom','meio','ruim');e.classList.add('on','res',cl);$('anT').textContent='';const j=$('pcJul');j.textContent=tx;j.className='on '+cl;$('bDesiste').classList.remove('on');PC.ultimo=tx;clearTimeout(ANEL.tim);ANEL.tim=setTimeout(pcAnelFim,900)};
 PC.calma=function(){const e=$('anel');e.classList.remove('calma');void e.offsetWidth;e.classList.add('calma')};
-function pcAnelFim(){document.body.classList.remove('remando');ANEL.on=false;ANEL.res=0;ANEL.fase='';clearTimeout(ANEL.tim);$('anel').classList.remove('on','res','bom','meio','ruim','calma');$('bDesiste').classList.remove('on')}
+function pcAnelFim(){document.body.classList.remove('remando');ANEL.on=false;ANEL.res=0;ANEL.fase='';clearTimeout(ANEL.tim);$('pcJul').className='';$('anel').classList.remove('on','res','bom','meio','ruim','calma');$('bDesiste').classList.remove('on')}
 $('bDesiste').addEventListener('click',e=>{e.currentTarget.blur();PC.desiste()});
-$('bPcSair').addEventListener('click',e=>{e.currentTarget.blur();PC.pedeSair()});
+$('bPcSair').addEventListener('click',e=>{e.currentTarget.blur();if(mode==='pico'&&!PC.fim)PC.sair()});   // botão antigo, escondido: a saída agora fica na pausa. Continua aqui porque a cena P-bateria sai por ele

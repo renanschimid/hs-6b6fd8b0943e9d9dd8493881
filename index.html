@@ -137,7 +137,7 @@ body:not(.haspad) .box button .xb{display:none}
 .mRight canvas{position:relative;width:100%;flex:1;height:280px;min-height:0}
 .mName{position:relative;margin:0 -13px -3px;padding:7px 12px 8px;text-align:center;background:var(--nk);color:var(--pp);font:400 13.5px/1.25 var(--zine);letter-spacing:.02em}
 .mTag{position:absolute;left:-18px;top:14px;z-index:2;font:400 22px/1 var(--tag);color:var(--nk);background:var(--es);border:2px solid var(--nk);padding:4px 10px 3px;transform:rotate(-8deg);box-shadow:3px 3px 0 var(--nk)}
-@media(max-width:700px){
+@media (max-width:700px) and (orientation:portrait){
  .box.menu{grid-template-columns:1fr;gap:14px;padding:0}
  .mLeft{display:contents}
  .logo{order:1;max-width:340px;margin:0 auto}
@@ -181,7 +181,7 @@ body:not(.haspad) .box button .xb{display:none}
 .opt:focus-visible{outline:4px solid var(--foc)}
 @media (hover:hover){.opt:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--nk)}.sw .opt:hover,.paint .opt:hover{transform:scale(1.08);box-shadow:0 0 0 2px var(--nk)}}
 .sw .opt:focus,.paint .opt:focus{outline:4px solid var(--foc);outline-offset:3px;transform:scale(1.15)}
-@media(max-width:700px){.chGrid{grid-template-columns:1fr}.chPrev{min-height:220px}.chPrev canvas{min-height:200px}#chPanel{max-height:none}}
+@media (max-width:700px) and (orientation:portrait){.chGrid{grid-template-columns:1fr}.chPrev{min-height:220px}.chPrev canvas{min-height:200px}#chPanel{max-height:none}}
 
 /* ----- resultado da onda / bateria */
 #cWave .box,#cHeat .box{max-width:470px}
@@ -198,7 +198,6 @@ body:not(.haspad) .box button .xb{display:none}
 .hCar.on{position:relative;background:var(--am);border:2px solid var(--nk);padding:10px 12px 9px;box-shadow:3px 3px 0 var(--nk);transform:rotate(1deg);margin-top:16px}
 .hCar.on::before{content:'patrocínio!';position:absolute;right:8px;top:-15px;font:400 17px/1 var(--tag);color:var(--nk);background:var(--es);border:2px solid var(--nk);padding:2px 8px;transform:rotate(-5deg)}
 .hCar:empty{display:none}
-#cHelp .box{max-width:560px}
 #cHelp .muted{font-size:13.5px;line-height:1.45;border-top:2px dashed rgba(13,13,15,.35);padding-top:8px}
 
 /* ----- mapa dos picos (mapa.js) */
@@ -363,23 +362,7 @@ body:not(.haspad) #cMapa .xb,body:not(.haspad) #mapLeg .pd{display:none}
  #hud div:has(#hP){margin-left:0}
  #spd{top:auto;bottom:14px}
 }
-/* Como jogar em duas colunas (tela com 560 px de largura ou mais): explicação rolando à esquerda, botões sempre à vista à direita */
-@media (min-width:560px){
- #cHelp .box{max-width:960px;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:22px;height:min(calc(var(--vh)*92),600px);max-height:none;overflow:hidden}
- #cHelp h2{grid-area:1/1/2/3;justify-self:start}
- #cHelp .hTxt{grid-area:2/1;min-height:0;height:100%;overflow-y:auto;padding-right:10px;overscroll-behavior:contain;touch-action:pan-y}
- #cHelp .hTxt ul{margin-top:0}
- #cHelp .hBts{grid-area:2/2;min-height:0;height:100%;overflow-y:auto;display:flex;flex-direction:column;padding:0 8px 8px 0;overscroll-behavior:contain;touch-action:pan-y}
- #cHelp .hBts button{flex:none}
- #cHelp .hBts button:first-child{margin-top:auto}   /* botões encostados embaixo; se não couberem, a coluna rola desde o primeiro */
-}
 @media (max-height:520px) and (min-width:560px){
- #cHelp .box{max-width:800px;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);column-gap:16px;height:calc(var(--vh)*100 - 20px)}
- #cHelp h2{margin-bottom:4px}
- #cHelp .hTxt{font-size:14.5px}
- #cHelp .hBts{padding:0 6px 6px 0}
- #cHelp .hBts button{margin-top:7px;min-height:42px;font-size:12.5px;padding:5px 10px;letter-spacing:.02em}
- #cHelp .hBts button:focus::after{content:none}
  /* Personalizar: título e "Salvar" na linha de cima; embaixo o retrato e as opções, que rolam sozinhas */
  #cChar .box.wide{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);gap:6px 12px;height:calc(var(--vh)*100 - 20px);max-height:none;overflow:hidden;padding:10px 14px}
  #cChar .chHead{grid-area:1/1;align-items:center}#cChar .chHead h2{margin:0}
@@ -510,7 +493,7 @@ body:not(.haspad) #cMapa .xb,body:not(.haspad) #mapLeg .pd{display:none}
 .carEvs{max-height:190px;overflow:auto}
 .carTit p{margin:2px 0;font-size:13.5px}.carTit p.mundial{font:400 17px var(--grito);text-transform:uppercase;background:var(--am);padding:2px 6px}
 .carLog p{margin:2px 0;font:400 12.5px/1.3 var(--zine)}
-@media(max-width:700px){.carGrid{grid-template-columns:1fr}.carEras{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:700px) and (orientation:portrait){.carGrid{grid-template-columns:1fr}.carEras{grid-template-columns:repeat(2,1fr)}}
 @media(max-height:520px){
  .mObj{margin:4px 0 0;padding:5px 10px 6px}.moFala{display:none}.moDet{font-size:11.5px}.moTit{font-size:17px}
  #avBox h2{font-size:28px}#avMan{font-size:13.5px;padding:5px 10px}#avCorpo p{font-size:13.5px}
@@ -583,7 +566,6 @@ body.jogando #sx.on{display:none}   /* setinha "vai fechar" desligada a pedido d
 @media (max-height:340px) and (orientation:landscape){
   #cStart .logo{max-width:150px}#cStart.temObj .logo{max-width:118px}#cStart #best{display:none}
   #cStart .mBtns button{margin-top:5px}#cStart .mObj .moDet{display:none}
-  #cHelp .hBts button{margin-top:5px;min-height:40px}
   #cWave .big{font-size:38px}#cWave .notes span{font-size:18px;padding:3px 0 5px}#cWave .box{padding:10px 16px}#wCrit .crit{gap:0}#wList{max-height:calc(var(--vh)*100 - 132px)}
 }
 html,body{overscroll-behavior:none}#c{touch-action:none}body.jogando{touch-action:none;user-select:none;-webkit-user-select:none}
@@ -598,7 +580,6 @@ body.jogando.nopico #pcDica.on,body.jogando.nopico #pcNotas.on{display:flex}
 #pcNotas i{font:800 11px/1 var(--info);font-style:normal;letter-spacing:.04em;opacity:.8}#pcNotas b.m{color:var(--am)}
 #bPcSair,#bDesiste{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:auto;min-width:44px;min-height:44px;margin:0;padding:0 14px;background:rgba(13,13,15,.34);color:var(--es);border:2px solid rgba(237,230,214,.5);border-radius:22px;box-shadow:none;transform:none;font:800 13px/1 var(--info);letter-spacing:.02em;text-transform:none;z-index:4}
 #bPcSair::after,#bDesiste::after{content:none!important}
-body.jogando.nopico #bPcSair{display:block}
 #bDesiste{display:none}body.jogando #bDesiste.on{display:block}
 #pop.nota{font:400 clamp(30px,4.6vw,46px)/1 var(--grito);letter-spacing:.01em}#pop.nota small{font:700 13px/1.25 var(--info);margin-top:4px}
 #pcMira{position:fixed;left:0;top:0;display:none;pointer-events:none;color:var(--am)}body.jogando.nopico #pcMira.on{display:block}
@@ -673,7 +654,7 @@ body.livre #hRW{display:none}
  /* resultado no jogo livre: o botão de trocar de pico vai embaixo da lista, ao lado do "Próxima onda" */
  body.livre #wList{grid-row:3/5;max-height:calc(var(--vh)*100 - 200px)}body.livre #bWaveLivre{grid-column:1;grid-row:5;margin-top:8px;align-self:end}
 }
-@media (max-width:700px){#cLivre .box.lv{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;height:calc(var(--vh)*100 - 20px)}.lvDir{overflow:visible}}
+@media (max-width:700px) and (orientation:portrait){#cLivre .box.lv{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;height:calc(var(--vh)*100 - 20px)}.lvDir{overflow:visible}}
 button.storm{background:var(--es)}
 body.storm button.storm{background:var(--rx);color:var(--es)}
 body.storm button.storm:focus{background:var(--foc);color:var(--nk)}
@@ -685,6 +666,85 @@ body.storm button.storm:focus{background:var(--foc);color:var(--nk)}
 .crit i{display:block;height:8px;background:linear-gradient(90deg,var(--az) var(--w),rgba(13,13,15,.12) var(--w));border:1.5px solid var(--nk)}
 .crit b{font:400 16px var(--grito);text-align:right}
 .board .st{font-size:11.5px}.board .st span{width:86px;flex:none}
+/* ----- rodada 5 (Telas): entalhe do iPhone, contraste do HUD, pausa, dicas, "Como jogar" em fichas, menu carregando ----- */
+:root{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--vd:rgba(8,24,42,.5)}
+.card{z-index:10;padding-left:max(16px,var(--sl));padding-right:max(16px,var(--sr))}
+@media (max-height:520px){.card{padding-left:max(10px,var(--sl));padding-right:max(10px,var(--sr))}}
+@media (max-height:460px) and (orientation:landscape){#cStart .mBtns button.alt,#cStart.temObj .mBtns button.alt,#cStart:not(.temObj) .mBtns button.alt{font-size:11px;letter-spacing:0;padding-left:3px;padding-right:3px}#cStart{padding-left:max(12px,var(--sl));padding-right:max(12px,var(--sr))}}
+#cMapa{padding:0}
+#mapTop{left:max(10px,var(--sl));right:max(10px,var(--sr))}#mapLeg{left:max(12px,var(--sl))}#mapPanel{right:max(12px,var(--sr))}
+@media (max-height:520px),(max-width:700px){#mapTop{left:max(6px,var(--sl));right:max(6px,var(--sr))}#mapLeg{left:max(6px,var(--sl))}#mapPanel{right:max(8px,var(--sr))}#mapTop button{min-height:44px}#mapTop .zm button{width:44px}#bPicoAcao,#bPicoLivre,#bPicoSim{min-height:44px}}
+/* dedo: nenhum botão com menos de 44 px */
+@media (pointer:coarse){.opt,#cChar #bDone,#cChar .chPrev button,#pers button,.carMini,#cStart .mBtns button.alt,#cStart.temObj .mBtns button.alt{min-height:44px!important}}
+/* HUD de cima: véu escuro bem leve atrás das letras (some pra baixo) e letras cheias; o canto direito é do botão de pausa */
+body:not(.jogando) #hud,body:not(.jogando) #pop{display:none}
+#hud{padding:10px calc(max(10px,var(--sr)) + 52px) 24px max(16px,var(--sl));background:linear-gradient(rgba(8,24,42,.55),rgba(8,24,42,.26) 55%,transparent);font-size:11px;letter-spacing:.1em;text-shadow:0 1px 2px rgba(8,24,42,.9),0 0 6px rgba(8,24,42,.5)}
+#hud div,#hud #hSpotW,#hud div:has(#hR),#hud div:has(#hMar){opacity:1}
+#hud #hMar{font-size:13px}#hud div:has(#hR) b{font-size:14px}
+#pop{top:38px;right:calc(max(10px,var(--sr)) + 52px);padding:5px 9px;border-radius:6px;background:var(--vd);text-shadow:0 1px 1px rgba(8,24,42,.8)}
+#pop small{color:var(--es);text-shadow:0 1px 1px rgba(8,24,42,.8)}
+#pop:not(.nota) small{color:var(--am)}
+@media (max-height:460px) and (orientation:landscape){#hud{padding:9px calc(max(8px,var(--sr)) + 52px) 20px max(12px,var(--sl))}#pop{top:32px}}
+/* um aviso por vez: "na frente da onda" ganha do tubo, e o tubo (ou o tempo de ar) ganha do ângulo da curva */
+#vc:has(span.av)+#vx{display:none}
+body:has(#vx.on) #vc span:not(.av){visibility:hidden}
+#vc{bottom:max(14px,var(--sb));background:rgba(8,24,42,.42)}#vx{width:54px;height:54px;bottom:calc(max(14px,var(--sb)) + 100px);background:rgba(8,24,42,.42)}#vx b{font-size:16px}#vx i,#vx.av i{font-size:10px;letter-spacing:.06em;opacity:1}
+#vc span{text-shadow:0 1px 2px rgba(8,24,42,.9)}
+#vc span.av{bottom:50%;transform:translateY(50%);margin-left:10px;padding:7px 11px;border-radius:6px;background:rgba(8,24,42,.66);font-size:16px}
+#gi{right:max(20px,calc(var(--sr) + 6px))}
+@media (max-height:460px) and (orientation:landscape){#vc{bottom:max(10px,calc(var(--sb) - 6px))}#vx{bottom:calc(max(10px,calc(var(--sb) - 6px)) + 84px)}}
+/* botão de pausa: 44 px de toque, desenho de 32 */
+#bPausa{position:fixed;top:2px;right:max(8px,var(--sr));width:44px;height:44px;min-height:44px;margin:0;padding:0;display:none;align-items:center;justify-content:center;background:none;border:0;box-shadow:none;outline-offset:-4px;z-index:5;transform:none;touch-action:none}
+body.jogando:not(.pausado) #bPausa{display:flex}
+#bPausa i{display:block;width:32px;height:32px;border-radius:50%;background:linear-gradient(var(--es),var(--es)) 11px 50%/3.5px 12px no-repeat,linear-gradient(var(--es),var(--es)) 17.5px 50%/3.5px 12px no-repeat,var(--vd);box-shadow:0 0 0 1.5px rgba(237,230,214,.55)}
+#bPausa:hover,#bPausa:focus,#bPausa:active{background:none;box-shadow:none;transform:none!important;position:fixed}#bPausa:focus{outline:0}#bPausa:focus-visible{outline:3px solid var(--foc)}#bPausa::after{content:none}
+#cPausa{background:rgba(8,24,42,.6)}
+.box.pz{max-width:520px;transform:none;padding:18px 22px 22px}.box.pz::before{content:none}
+.pz h3{margin:16px 0 0;font:800 12px/1.2 var(--info);letter-spacing:.06em}
+.pzLin{display:flex;gap:10px}.pzLin button{flex:1 1 0;padding-left:8px;padding-right:8px}
+.pz button:focus::after{content:none}
+.pz h3+.pzLin button{font-size:12.5px;letter-spacing:.01em;text-transform:none;margin-top:8px}
+#pzTxt{font-size:16px;margin:8px 0 4px}
+@media (max-height:520px){.box.pz{padding:12px 18px 16px}.pz h3{margin-top:13px}}
+/* dica do dedo e resultado do anel: embaixo, no centro, fora do caminho do surfista */
+#carCorpo,#avCorpo{overflow-x:hidden}
+@media (max-width:720px) and (max-height:460px) and (orientation:landscape){#cStart .mBtns button.alt,#cStart.temObj .mBtns button.alt,#cStart:not(.temObj) .mBtns button.alt{font-size:10px}}
+#dica,#pcJul{position:fixed;left:50%;bottom:max(18px,calc(var(--sb) + 4px));transform:translateX(-50%);max-width:min(430px,48vw);text-align:center;pointer-events:none;opacity:0;transition:opacity .2s;color:var(--es)}
+#dica{padding:8px 14px;border-radius:8px;background:rgba(8,24,42,.62);font:800 15px/1.2 var(--info)}
+#pcJul{font:800 clamp(20px,3vw,28px)/1 var(--info);white-space:nowrap;text-shadow:0 1px 2px rgba(8,24,42,.9),0 0 8px rgba(8,24,42,.7);z-index:1}
+@media (max-width:760px){#dica{left:57%}}
+body.jogando #dica.on,body.jogando #pcJul.on{opacity:1}body:has(#pcJul.on) #dica{opacity:0!important}
+#pcJul.bom{color:var(--vz)}#pcJul.meio{color:var(--am)}#pcJul.ruim{color:#ffb0a6}
+#anel.res svg{opacity:0;transition:opacity .25s}
+/* tela do pico: letras em cima de um véu escuro, marca e "não dá" grandes, com contorno escuro e claro */
+#pcDica{top:max(15%,52px)}#pcDica span,#pcDica small,#pcMira b:not(:empty),#pcNotas,#anel b:not(:empty){background:var(--vd);border-radius:6px;padding:7px 12px;text-shadow:0 1px 1px rgba(8,24,42,.8)}
+#pcDica small{padding:5px 10px;opacity:1}#pcNotas{padding:8px 11px;bottom:max(14px,var(--sb))}#pcNotas i{opacity:1;font-size:12px}
+#pcMira{z-index:1}#pcMira i{left:-19px;top:-19px;width:38px;height:38px;border-width:4px;box-shadow:0 0 0 3px rgba(8,24,42,.6),inset 0 0 0 3px rgba(8,24,42,.45)}
+#pcMira i::after{width:8px;height:8px;margin:-4px;box-shadow:0 0 0 2px rgba(8,24,42,.6)}#pcMira b{bottom:28px;font-size:15px;background:rgba(8,24,42,.62)}
+#pcMira.mau{color:#ff5a4e}
+#pcNao{width:64px;height:64px;margin:-32px;border-width:7px;background:rgba(8,24,42,.4);box-shadow:0 0 0 3px var(--es),0 0 0 5px rgba(8,24,42,.5);z-index:2}#pcNao::after{height:7px;margin-top:-3.5px}#pcNao.on{animation-duration:.7s}
+/* "Como jogar": título e Voltar em cima, fichas no meio (só elas rolam), ajustes embaixo sempre à vista */
+#cHelp .box{max-width:980px;max-height:calc(var(--vh)*100 - 32px);display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto;gap:8px 12px;overflow:hidden;transform:none;padding:18px 20px}
+#cHelp h2{margin:0;justify-self:start;align-self:center}#cHelp #bHelpBack{width:auto;margin:0 4px 4px 0;padding:6px 26px}
+#cHelp .hTxt{grid-column:1/-1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding-right:8px}
+.hCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 18px}
+.hCards>div{font:600 15px/1.35 var(--info);border-top:3px solid var(--nk);padding-top:6px}
+.hCards b{display:block;font:400 19px/1.1 var(--grito);text-transform:uppercase;letter-spacing:.01em;margin-bottom:2px}.hCards u{text-decoration:none;font-weight:800}
+#cHelp .hBts{grid-column:1/-1;display:flex;gap:10px;padding:0 4px 4px 0}#cHelp .hBts button{flex:1 1 0;margin:0;font-size:12.5px;padding:5px 8px;letter-spacing:.01em;text-transform:none}
+#cHelp button:focus::after{content:none}
+@media (max-height:520px){#cHelp .box{max-height:calc(var(--vh)*100 - 20px);padding:9px 14px;gap:6px 12px}.hCards{gap:8px 14px}.hCards>div{font-size:13px;line-height:1.28;padding-top:4px;border-top-width:2px}.hCards b{font-size:16px;margin-bottom:1px}#cHelp .hBts button{font-size:11.5px}}
+@media (max-width:640px){.hCards{grid-template-columns:repeat(2,minmax(0,1fr))}#cHelp .hBts{flex-wrap:wrap}#cHelp .hBts button{flex-basis:40%}}
+/* quadro do surfista enquanto o 3D carrega: vazio, com um brilho leve passando */
+.ldg{position:absolute;left:0;right:0;top:46%;text-align:center;font:400 14px/1 var(--zine);opacity:0;pointer-events:none;z-index:1}.carregando .ldg{opacity:.75}
+#mCv,#chCv{transition:opacity .35s}.carregando canvas{opacity:0;transition:none!important}
+.carregando::before{background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.5) 50%,transparent 65%) 0 0/250% 100%!important;opacity:1!important;content:'';position:absolute;inset:0;pointer-events:none;animation:ldg 1.6s linear infinite}
+@keyframes ldg{from{background-position:120% 0}to{background-position:-60% 0}}
+@media (prefers-reduced-motion:reduce){.carregando::before{animation:none}}
+/* jogo livre: cada botão da lista cresce com o texto dele (antes a linha tinha altura fixa e cortava) */
+.lvLista{grid-auto-rows:max-content}
+@media (max-height:520px){#cLivre #lvMar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#cLivre .lvDir #lvMar .opt,#lvMar .opt{min-height:44px;padding:3px 5px;font-size:12px;line-height:1.15}#cLivre .lvDir button{min-height:44px}#cLivre .lvRow button{font-size:12.5px;padding:5px 4px;letter-spacing:.01em}.lvLista .opt{min-height:44px}.lvLista .opt b{font-size:13.5px}}
+/* fim da bateria no celular: os dois botões de saída lado a lado, pra caber sem rolar */
+@media (max-height:520px){#cHeat .hCol:last-child{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}#cHeat .hCol:last-child>*{grid-column:1/-1}#cHeat #bHeatMapa{grid-column:1}#cHeat #bMenu{grid-column:2}#cHeat #bHeatMapa,#cHeat #bMenu{font-size:12.5px;padding:6px 4px}#cHeat .hCol button:focus::after{content:none}}
 </style>
 </head>
 <body class="inmenu">
@@ -711,7 +771,10 @@ body.storm button.storm:focus{background:var(--foc);color:var(--nk)}
 <div id="pcNao"></div>
 <div id="anel"><svg viewBox="0 0 120 120" aria-hidden="true"><circle id="anB0" cx="60" cy="60" r="52" stroke-dasharray="245.04 326.73"/><circle id="anB" cx="60" cy="60" r="52" stroke-dasharray="245.04 326.73"/><circle id="anZ" cx="60" cy="60" r="52"/><g id="anP"><line x1="105" y1="60" x2="119" y2="60"/></g></svg><b id="anT">Espera a onda</b></div>
 <button id="bDesiste" type="button">Desistir</button>
-<button id="bPcSair" type="button">Sair</button>
+<button id="bPcSair" type="button" tabindex="-1" aria-hidden="true">Sair</button>
+<div id="pcJul" aria-live="polite"></div>
+<div id="dica"></div>
+<button id="bPausa" type="button" aria-label="Pausar"><i></i></button>
 <div id="spd"><i id="spdI"></i></div>
 <div id="pad">Controle Xbox conectado</div>
 
@@ -752,37 +815,55 @@ body.storm button.storm:focus{background:var(--foc);color:var(--nk)}
     <p class="muted" id="best"></p>
     <p class="muted" id="rot">Dica: no celular, deite a tela.</p>
   </div>
-  <div class="mRight"><span class="mTag" aria-hidden="true">seu grom</span><canvas id="mCv"></canvas><p class="mName" id="mName"></p></div>
+  <div class="mRight"><span class="mTag" aria-hidden="true">seu grom</span><span class="ldg">Carregando</span><canvas id="mCv"></canvas><p class="mName" id="mName"></p></div>
 </div></div>
 
 <div class="card" id="cHelp"><div class="box">
   <h2>Como jogar</h2>
+  <button id="bHelpBack" class="main"><span class="xb a">A</span>Voltar</button>
   <div class="hTxt">
-  <ul>
-    <li><b>Escolher a onda:</b> toque na onda, no ponto onde quer entrar (arraste pra olhar pros lados). Longe da espuma a onda dura mais; colado nela é mais difícil. Teclado e controle: setas escolhem, espaço ou <span class="xb a">A</span> confirma.</li>
-    <li><b>Dropar:</b> toque (ou espaço / <span class="xb a">A</span>) quando o ponteiro do anel chegar na faixa verde.</li>
-    <li><b>Virar:</b> deslize o dedo em qualquer lugar da tela. <b>Pra baixo a prancha sobe a onda, pra cima ela desce</b> (dá pra inverter no botão aqui embaixo). Quanto mais longe você desliza, mais fechada a curva. Soltou, ela segue reto.</li>
-    <li><b>Teclado:</b> ↑ ou W sobe, ↓ ou S desce. <b>Controle:</b> analógico <span class="xb sh">L</span> pra cima e pra baixo.</li>
-    <li><b>Aéreo:</b> perto do lip, dê um arrasto rápido no sentido de subir e pode soltar: a prancha decola sozinha (mais rápido = mais alto). No teclado e no controle, dois toques rápidos pra subir. No ar, o mesmo controle gira a prancha: solte e deslize de novo pra girar. Solte antes de cair que ela se endireita.</li>
-  </ul>
-  <p class="muted">Manobras: cavada no pé da onda, batida no lip (vertical vale mais), rasgada, floater por cima da seção quebrando, tubo (fique logo à frente da espuma, embaixo do lip que joga, numa linha firme no meio da parede: teto, base e espuma derrubam) e aéreo. Perto da espuma vale mais; repetir vale menos.</p>
-  <p class="muted">Julgamento (regras do circuito mundial): 5 juízes dão de 0 a 10, a maior e a menor nota saem e vale a média das 3 do meio. Eles olham velocidade, potência, fluidez, variedade e dificuldade. Na bateria valem as 2 melhores ondas.</p>
-  <p class="muted">O mar muda a cada 4 minutos (pequeno e mexido, normal, clássico, série grande, fechadeira). O modo tempestade deixa a onda perfeita: grande, oca, limpa e sem fechar.</p>
-  <p class="muted ajNota">Ajuste: a comissão técnica usa lendas reais do surf em papel de homenagem (falas inventadas pro jogo). Dá pra trocar por versões fictícias no botão "Comissão técnica".</p>
+    <div class="hCards">
+    <div><b>Pegue a onda</b>Toque na onda, no ponto onde quer entrar. Longe da espuma é mais fácil. Arraste pra olhar pros lados.</div>
+    <div><b>Fique em pé</b>O anel avisa: espera, prepara, agora. Toque quando o ponteiro entrar no verde.</div>
+    <div><b>Vire</b>Deslize o dedo: <u>pra <span class="jSobe">baixo</span> sobe a onda, pra <span class="jDesce">cima</span> desce</u>. Mais longe, curva mais fechada.</div>
+    <div><b>Aéreo</b>Perto do topo, arrasto rápido pra <span class="jSobe">baixo</span> e solte. No ar, deslize pra girar e solte antes de cair.</div>
+    <div><b>Freie</b>Arraste pra trás, contra o lado pra onde você anda. É assim que se espera o tubo.</div>
+    <div><b>Tubo</b>Fique no meio da parede, com arrastos curtos. Encostar no teto ou na base derruba.</div>
+    <div><b>Não saia da onda</b>Indo pro mar a prancha freia. Vire logo de volta pra parede.</div>
+    <div><b>Nota</b>Valem as 2 melhores ondas. Perto da espuma vale mais, repetir vale menos.</div>
+    <div><b>Mar</b>Muda a cada 4 minutos. Na tempestade a onda é perfeita.</div>
+    <div class="soTecla"><b>Teclado</b>↑ sobe, ↓ desce, dois toques rápidos em ↑ dão aéreo. Setas e espaço escolhem a onda. Esc pausa.</div>
+    <div class="soPad"><b>Controle</b><span class="xb sh">L</span> vira, <span class="xb a">A</span> confirma, dois toques pra cima dão aéreo. Start pausa.</div>
+    </div>
+    <p class="muted">A comissão técnica usa lendas reais do surf em homenagem, com falas inventadas. Dá pra trocar por versões fictícias no botão "Comissão técnica".</p>
   </div>
   <div class="hBts">
   <button id="bInv" class="alt"></button>
   <button id="bSens" class="alt"></button>
   <button id="bCam" class="alt"></button>
   <button id="bNomesAj" class="alt">Comissão técnica: nomes reais</button>
-  <button id="bHelpBack" class="main"><span class="xb a">A</span>Voltar ao menu</button>
+  </div>
+</div></div>
+
+<div class="card" id="cPausa"><div class="box pz">
+  <div id="pzMenu">
+    <h2>Pausa</h2>
+    <button id="bPzVai" class="main">Continuar</button>
+    <div class="pzLin"><button id="bPzAj" class="alt">Como jogar</button><button id="bPzSair" class="alt">Sair</button></div>
+    <h3>Ajustes rápidos</h3>
+    <div class="pzLin"><button id="bPzSens" class="alt"></button><button id="bPzInv" class="alt"></button><button id="bPzCam" class="alt"></button></div>
+  </div>
+  <div id="pzSair" hidden>
+    <h2>Sair da bateria?</h2>
+    <p id="pzTxt"></p>
+    <div class="pzLin"><button id="bPzFica" class="main">Continuar</button><button id="bPzLarga" class="alt">Descartar e sair</button></div>
   </div>
 </div></div>
 
 <div class="card" id="cChar"><div class="box wide">
   <div class="chHead"><h2>Seu surfista</h2><span class="muted soPad">Direcional navega, <span class="xb sh">LB</span><span class="xb sh">RB</span> troca de aba</span></div>
   <div class="chGrid">
-    <div class="chPrev"><canvas id="chCv"></canvas><button id="bRand" class="alt">Aleatório</button></div>
+    <div class="chPrev"><span class="ldg">Carregando</span><canvas id="chCv"></canvas><button id="bRand" class="alt">Aleatório</button></div>
     <div class="chSide"><div id="chTabs" class="tabs"></div><div id="chPanel"></div></div>
   </div>
   <button id="bDone" class="main"><span class="xb a">A</span>Salvar e voltar ao menu</button>
@@ -896,7 +977,7 @@ body:not(.haspad) #fala .xb{display:none}
 /* enquanto a fala ou a tela de teste estão abertas, os quadros do atleta do jogador param de ser desenhados (o atleta 3D é um só) */
 body.mFala #mCv,body.mFala #chCv,body.mPers #mCv,body.mPers #chCv{display:none}
 /* botão discreto no menu principal */
-#bPers{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:8px;z-index:2;width:auto;min-height:0;margin:0;padding:6px 10px 4px;font:400 13px/1 var(--zine);text-transform:none;letter-spacing:0;background:var(--pp);border:2px dashed var(--nk);box-shadow:none;opacity:.85;transform:rotate(-2deg)}
+#bPers{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:8px;z-index:2;width:auto;min-height:44px;margin:0;padding:6px 10px 4px;font:400 13px/1 var(--zine);text-transform:none;letter-spacing:0;background:var(--pp);border:2px dashed var(--nk);box-shadow:none;opacity:.85;transform:rotate(-2deg)}
 #bPers:focus{position:absolute;background:var(--foc);opacity:1;transform:rotate(-2deg)}
 #bPers::after{content:none}
 /* tela de teste: as 3 fichas */

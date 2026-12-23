@@ -121,19 +121,22 @@ function cena3dInit(){
   C3.rastro=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xeefcff,transparent:true,opacity:0.65}));
   C3.rastro.geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(40*3),3));S.add(C3.rastro);
   // esteira de espuma da prancha: fita branca colada na face, que vira "renda" e some
-  C3.wk=[];{const N=150,g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(N*6),3));g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(N*4),2));
+  C3.wk=[];{const N=340,g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(N*6),3));g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(N*4),2));
     const ix=[];for(let i=0;i<N-1;i++){const a=i*2;ix.push(a,a+1,a+2,a+1,a+3,a+2)}g.setIndex(ix);g.setDrawRange(0,0);
     C3.wkM=new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,
-      uniforms:{uOff:{value:new THREE.Vector2()},uT:{value:0},uVida:{value:2.4}},
+      uniforms:{uOff:{value:new THREE.Vector2()},uT:{value:0},uVida:{value:6.5}},
       vertexShader:'varying vec2 vU;varying vec3 vW;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
       fragmentShader:`uniform vec2 uOff;uniform float uT,uVida;varying vec2 vU;varying vec3 vW;
         ${AGUA_GLSL_RUIDO}
         void main(){float age=vU.y,e=abs(vU.x),n=0.6*fbm(vec2((vW.x+uOff.x)*9.,(vW.y-vW.z)*9.))+0.4*fbm(vec2((vW.x+uOff.x)*21.,(vW.y-vW.z)*21.));
-          float corpo=smoothstep(1.,0.6,e),renda=smoothstep(0.3+0.3*age,0.52+0.3*age,n);
-          float a=corpo*mix(1.,renda,smoothstep(0.1,0.3,age))*(1.-smoothstep(0.6,1.,age));
+          // duas fases (rodada 5): até 2,4 s é a espuma do rastro, larga, que vira renda e some; por baixo fica uma linha fina e apagada, o CAMINHO que ele fez, até 6,5 s
+          float seg=age*uVida,ae=clamp(seg/2.4,0.,1.);
+          float corpo=smoothstep(1.,0.6,e),renda=smoothstep(0.3+0.3*ae,0.52+0.3*ae,n);
+          float a=corpo*mix(1.,renda,smoothstep(0.1,0.3,ae))*(1.-smoothstep(0.6,1.,ae));
+          float lin=(1.-smoothstep(0.1,0.3,e))*smoothstep(0.7,1.8,seg)*(1.-smoothstep(0.6,1.,age))*(0.26+0.16*smoothstep(0.35,0.6,n));
           // sulco: logo atrás da prancha a água abre num V escuro com as bordas brancas, que fecha em meio segundo (seg = idade em segundos)
-          float seg=age*uVida,ab=smoothstep(0.,0.06,seg)*(1.-smoothstep(0.28,0.52,seg)),esc=(1.-smoothstep(0.4*ab,0.4*ab+0.3,e))*ab;
-          a=max(a*(1.-esc),esc*0.55);
+          float ab=smoothstep(0.,0.06,seg)*(1.-smoothstep(0.28,0.52,seg)),esc=(1.-smoothstep(0.4*ab,0.4*ab+0.3,e))*ab;
+          a=max(max(a,lin)*(1.-esc),esc*0.55);
           if(a<0.02)discard;
           gl_FragColor=vec4(mix(vec3(0.93,0.96,0.98),vec3(0.012,0.04,0.085),esc),a*0.95);
           #include <encodings_fragment>
@@ -189,16 +192,21 @@ function grade(nx,ny){const g=new THREE.BufferGeometry(),n=nx*ny;
 function espumaPontos(n){const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));g.setAttribute('aTam',new THREE.BufferAttribute(new Float32Array(n),1));
   g.setAttribute('aA',new THREE.BufferAttribute(new Float32Array(n),1));g.setAttribute('aS',new THREE.BufferAttribute(new Float32Array(n),1));g.setDrawRange(0,0);
-  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uEsc:{value:500},uT:{value:0},uNeb:{value:new THREE.Color('#b9c8d2').convertSRGBToLinear()}},
-    vertexShader:`attribute float aTam,aA,aS;uniform float uEsc;varying float vA,vS,vD;
-      void main(){vA=aA;vS=aS;vec4 mv=modelViewMatrix*vec4(position,1.);vD=-mv.z;gl_PointSize=min(aTam*uEsc/max(-mv.z,0.3),900.);gl_Position=projectionMatrix*mv;}`,
-    fragmentShader:`uniform float uT;uniform vec3 uNeb;varying float vA,vS,vD;
+  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uEsc:{value:500},uT:{value:0},uNeb:{value:new THREE.Color('#b9c8d2').convertSRGBToLinear()},uJan:{value:new THREE.Vector4(0,0,0,0)},uJanR:{value:1}},
+    // uJan (rodada 5): janela em volta do surfista. xyz = onde ele está (visto da câmera), w = força. As nuvens que ficam ENTRE ele e a câmera ficam ralas ali: a espuma nunca tampa o tombo
+    vertexShader:`attribute float aTam,aA,aS;uniform float uEsc,uJanR;uniform vec4 uJan;varying float vA,vS,vD,vY,vR;
+      void main(){vA=aA;vS=aS;vY=position.y;vR=aTam*0.5;vec4 mv=modelViewMatrix*vec4(position,1.);vD=-mv.z;
+        if(uJan.w>0.){float pr=-uJan.z/max(-mv.z,0.3),dj=length(mv.xy*pr-uJan.xy);vA*=1.-uJan.w*smoothstep(-0.5,0.3,mv.z-uJan.z)*(1.-smoothstep(uJanR,uJanR*2.1,dj-aTam*pr*0.42));}
+        gl_PointSize=min(aTam*uEsc/max(-mv.z,0.3),900.);gl_Position=projectionMatrix*mv;}`,
+    fragmentShader:`uniform float uT;uniform vec3 uNeb;varying float vA,vS,vD,vY,vR;
       ${AGUA_GLSL_RUIDO}
       void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p);
         float n=fbm(p*1.9+vec2(vS*17.3,vS*31.7)+vec2(0.,uT*0.35));
-        float a=smoothstep(1.,0.45,r+(n-0.5)*0.75);if(a<0.02)discard;
-        float topo=clamp(0.5-p.y*0.5,0.,1.);                       // gl_PointCoord.y cresce pra baixo
-        vec3 c=mix(vec3(0.66,0.76,0.84),vec3(0.95,0.97,0.98),clamp(topo*0.9+n*0.45,0.,1.));
+        float a=smoothstep(1.,0.45,r+(n-0.5)*0.75)*smoothstep(-0.05,0.3*vR,vY-p.y*vR);   // o pé da nuvem some antes de encostar na água (senão a água corta a nuvem numa linha reta)
+        if(a<0.02)discard;
+        // luz (rodada 5): cada nuvem é um monte com claro em cima e sombra azulada embaixo e do lado, com o relevo do próprio ruído. Antes era quase tudo branco puro e a massa virava uma parede sem forma
+        float luz=clamp(0.62-p.y*0.34-p.x*0.12+(n-0.5)*0.72,0.,1.);
+        vec3 c=mix(vec3(0.42,0.54,0.66),vec3(0.9,0.94,0.97),smoothstep(0.08,0.78,luz));
         c=mix(c,uNeb,smoothstep(50.,300.,vD));
         gl_FragColor=vec4(c,a*vA);
         #include <encodings_fragment>
@@ -284,13 +292,16 @@ function montaOnda(){
   // BOCA DO TUBO (rodada 2): o comprimento do lençol à frente do pico sai do throwAt do PICO (sem a seção), dividido pelo quanto a onda é oca: q = 1 no pico e 0 no fim da cauda.
   // Lençol inteiro (até o pé) só onde q passa de BQ1; dali ele encurta em diagonal até virar franja e some em BQ0: ali é a boca, e depois dela a parede fica limpa.
   // Com o throwAt de hoje (cauda de 2,2 tubeZ, expoente 1,6) isso dá lençol inteiro até 0,72 tubeZ e fim da franja em 1,05 tubeZ. Se a física mudar o throwAt, a boca acompanha.
-  const BQ0=0.69,BQ1=0.84,tq=C3.thQ||(C3.thQ=new Float32Array(NX)),hN=Math.max(0.2,WV.hollow===undefined?1:WV.hollow),sec0=typeof SEC!=='undefined'?SEC:null;
-  for(let i=0;i<NX;i++){const x=x0+(x1-x0)*i/(NX-1),d=x-curlX;if(sec0)SEC=null;const q=throwAt(x)/hN;if(sec0)SEC=sec0;tq[i]=q;let c=d<-200?0:d<0?Math.pow(sstep(-200,0,d),1.4):sstep(BQ0,BQ1,q);   // atrás do pico o lençol encurta em curva (ponta arredondada, some na espuma); à frente, a boca
+  const BQ0=0.69,BQ1=0.84,tq=C3.thQ||(C3.thQ=new Float32Array(NX)),to=C3.thO||(C3.thO=new Float32Array(NX)),hN=Math.max(0.2,WV.hollow===undefined?1:WV.hollow),sec0=typeof SEC!=='undefined'?SEC:null;
+  for(let i=0;i<NX;i++){const x=x0+(x1-x0)*i/(NX-1),d=x-curlX;if(sec0)SEC=null;const q=throwAt(x)/hN;if(sec0)SEC=sec0;tq[i]=q;to[i]=0;
+    let c=d<-200?0:d<0?Math.pow(sstep(-200,0,d),1.4):sstep(BQ0,BQ1,q);   // atrás do pico o lençol encurta em curva (ponta arredondada, some na espuma); à frente, a boca
     if(secC>0&&x>SEC.x0&&x<SEC.x1){const rq=Math.min(Math.max(70,FACE*0.7),(SEC.x1-SEC.x0)*0.3);c=Math.max(c,secC*sstep(0,rq,x-SEC.x0)*sstep(0,rq,SEC.x1-x))}
+    // o outro ombro (rodada 5): a mesma conta, espelhada na frente de quebra do outro lado (C3.outra). tO: quanto o lip joga ali
+    if(C3.outra>-250){const dO=-x-C3.outra;if(dO>-200&&dO>d&&x<curlX-60){if(sec0)SEC=null;const jo=throwAt(curlX+dO),q2=jo/hN;if(sec0)SEC=sec0;const pt=sstep(60,260,curlX-x);tq[i]=Math.max(q,q2*pt);to[i]=jo*pt;c=Math.max(c,(dO<0?Math.pow(sstep(-200,0,dO),1.4):sstep(BQ0,BQ1,q2))*pt)}}
     tb[i]=c*hol*nasc}
   for(let i=0;i<NX;i++){let s=0;for(let q=-4;q<=4;q++)s+=tb[clamp(i+q,0,NX-1)]*(5-Math.abs(q));tc[i]=Math.max(tb[i],s/25)}
   for(let i=0;i<NX;i++){
-    const x=x0+(x1-x0)*i/(NX-1),X=MIR*(x-camX)*GM*XS,d=dOnda(x),hm=hFace(x,x0,x1),thr0=throwAt(x),thr=(d<-40?0:thr0)*nasc,fim=1-sstep(x0,x0+260,x)*sstep(x1,x1-700,x)*sstep(0,0.35,fimOnda(x));
+    const x=x0+(x1-x0)*i/(NX-1),X=MIR*(x-camX)*GM*XS,d=dOnda(x),hm=hFace(x,x0,x1),thr0=Math.max(throwAt(x),to[i]),thr=(d<-40?0:thr0)*nasc,fim=1-sstep(x0,x0+260,x)*sstep(x1,x1-700,x)*sstep(0,0.35,fimOnda(x));
     // seção que vai fechar: sk = aviso cedo (crista penteando), sa = quanto já armou neste ponto (cresce do meio pras pontas)
     const emS=typeof SEC!=='undefined'&&SEC&&x>SEC.x0-40&&x<SEC.x1+40,sk=emS?Math.min(1,SEC.k*4.5)*clamp((x-SEC.x0+40)/60,0,1)*clamp((SEC.x1+40-x)/60,0,1):0;
     const sino=emS?Math.pow(Math.max(0,Math.sin(Math.PI*clamp((x-SEC.x0)/(SEC.x1-SEC.x0),0,1))),0.7):1,sa=emS?SEC.k*sino:0,soSec=emS?sstep(tzC*1.2,tzC*1.6,d):0;
@@ -332,12 +343,12 @@ function montaOnda(){
         corAgua(0.86-0.3*w,0,thr,col);fc[o/3]=lat*latB;uc[u2]=toca;uc[u2+1]=1+s}
       cc[o]=col.r;cc[o+1]=col.g;cc[o+2]=col.b}
     // explosão de espuma: onde o lip bate (logo atrás da crista) e a espuma que rola atrás. Só nasce depois que a espuma branca da parede já apareceu, e vem rala e vai enchendo (nasc): assim não surgem bolas soltas
-    if(C3.bol&&C3.bol.length<870&&d<15&&d>-760&&nasc>0.5){const imp=d>-240,r=Math.random(),cn=0.3+0.7*nasc;
+    if(C3.bol&&C3.bol.length<870&&(P.state!=='wipe'||(i&1))&&d<15&&d>-760&&nasc>0.5){const imp=d>-240,r=Math.random(),cn=0.3+0.7*nasc;
       if(Math.random()<(imp?(d>-120?0.5:0.32):0.1)*(WV.storm?1.2:1)*(0.55+0.45*nasc)){const hb=(imp?Math.max(hm,0.6):hm)*cn;
-        C3.bol.push(imp?{sx:x,x:(Math.random()-0.5)*0.3,y:hb*(0.28+0.55*(1-nasc)+0.72*r*(0.4+0.6*nasc)),z:zL+hb*(0.25+0.45*Math.random()+(d>-120?0.55:0)),vx:(Math.random()-0.5)*0.4,vy:hb*(0.5+0.9*Math.random()),vz:hb*(0.2+0.5*Math.random()),
-            t0:hb*(0.27+0.27*Math.random()),l:0.9+0.9*Math.random(),L:0,s:Math.random(),g:hb*1.6,a:sstep(0.5,0.95,nasc)}
+        C3.bol.push(imp?{sx:x,x:(Math.random()-0.5)*0.3,y:hb*(0.28+0.55*(1-nasc)+0.72*r*(0.4+0.6*nasc)),z:zL+hb*(0.25+0.45*Math.random()+(d>-120?0.55:0)),vx:(Math.random()-0.5)*0.4,vy:hb*(0.45+0.8*Math.random()),vz:hb*(0.15+0.35*Math.random()),
+            t0:hb*(0.2+0.2*Math.random()),l:0.8+0.8*Math.random(),L:0,s:Math.random(),g:hb*1.6,a:sstep(0.5,0.95,nasc)}
           :{sx:x,x:(Math.random()-0.5)*0.4,y:hb*(0.55+0.5*r),z:zL+hb*(0.1+0.7*Math.random()),vx:(Math.random()-0.5)*0.3,vy:hb*0.25*Math.random(),vz:hb*0.3*Math.random(),
-            t0:hb*(0.5+0.3*Math.random()),l:1.4+1.2*Math.random(),L:0,s:Math.random(),g:hb*0.6,a:sstep(0.5,0.95,nasc)});C3.bol[C3.bol.length-1].L=C3.bol[C3.bol.length-1].l}}
+            t0:hb*(0.32+0.24*Math.random()),l:1.4+1.2*Math.random(),L:0,s:Math.random(),g:hb*0.6,a:sstep(0.5,0.95,nasc)});C3.bol[C3.bol.length-1].L=C3.bol[C3.bol.length-1].l}}
     // cerca de spray: na crista calma é só um fiozinho discreto; onde o lip está armando (arm) os tufos crescem e ficam fortes
     if(C3.spr){const ps=C3.spr.attributes.position.array,ai=C3.spr.attributes.aI.array,al=(0.04+0.11*hm)*(0.95+1.15*arm),it=clamp(nascS*(d>-30?1:0)*(0.4*(1-fim)+1.0*arm),0,1.5),vt=0.25+0.75*(1-Math.min(1,arm));   // rodada 3: penacho na crista INTEIRA. Na crista calma é um véu ralo de riscos soprado pra trás pelo vento (vt); onde o lip arma ele fica em pé, alto e forte
       ps[i*6]=X;ps[i*6+1]=hm-0.03+0.6*rr;ps[i*6+2]=zL+0.6*rr;ps[i*6+3]=X;ps[i*6+4]=hm+al*(1-0.25*vt)+0.6*rr;ps[i*6+5]=zL+0.6*rr-al*vt;ai[i*2]=it;ai[i*2+1]=it}
@@ -346,7 +357,7 @@ function montaOnda(){
       const v0=Math.sqrt(1.1*Math.max(hm,0.3));   // sobem no máximo uns 25% da altura da onda
       C3.plu.push({sx:x,x:(Math.random()-0.5)*0.12,y:hm+0.02+0.65*rr,z:zL+0.04+0.6*rr,vx:(Math.random()-0.5)*0.25,vy:v0*(0.35+0.65*Math.random()),vz:-(0.3+0.8*Math.random())*v0*0.45,l:0.22+Math.random()*0.3})}
     // névoa e espuma: na crista quebrando e no lip que joga
-    if(nasc>0.5&&C3.nev.length<1300&&Math.random()<(d<0&&d>-500?0.5*nasc:0)){
+    if(nasc>0.5&&C3.nev.length<1300&&Math.random()<(d<0&&d>-500?(P.state==='wipe'?0.1:0.5)*nasc:0)){
       const tp=d<0?2:1;C3.nev.push({sx:x,x:(Math.random()-0.5)*0.2,y:(d<0?hm*(0.6+Math.random()*0.5):hm)+0.05,z:zL+(Math.random()-0.2)*Rr,
         vx:(Math.random()-0.5)*0.6,vy:0.2+Math.random()*(tp*0.7),vz:0.6+Math.random()*1.6,l:0.7+Math.random()*1.0})}
   }
@@ -1170,6 +1181,17 @@ function flutuaPrancha(A,dt,air,o){const S=C3.surf,p=C3.p,b=typeof BD==='functio
   _vF.set(xq,0,0).applyQuaternion(S.quaternion);S.position.add(_vF);S.rotateZ(A.fp);_vF.set(xq,0,0).applyQuaternion(S.quaternion);S.position.sub(_vF);
   S.position.addScaledVector(_vG,A.fh);if(rem)S.rotateX(A.fb);   // (surfando, o balanço de borda entra junto com a inclinação da curva)
   C3.flut={afunda:+(-(A.fh)*100).toFixed(1),bico:+(A.fp*57.3).toFixed(1),borda:+(((ride||air?A.bk*MIR:0)+A.fb)*57.3).toFixed(1),giro:+(A.fg*57.3).toFixed(1),vol:+vol.toFixed(2),vel:+vel.toFixed(2)}}
+// ----- quedas em coordenadas do mundo (rodada 5). Tudo é relativo ao ponto do surfista (C3.surf). a: metros pro lado que a onda corre; y: pra cima; z: pra praia.
+// tombaCorpo: põe o QUADRIL nesse ponto e gira o corpo em volta dele (não em volta dos pés). rx: cambalhota pra praia; ry e rz: torção e tombo de lado. Guarda C3.quedaC (onde ele está no mundo) pra espuma e pra janela
+const _qA=new THREE.Quaternion(),_qB=new THREE.Quaternion(),_eA=new THREE.Euler(),_vA=new THREE.Vector3(),_vB=new THREE.Vector3();
+function tombaCorpo(a,y,z,rx,ry,rz,s){const S=C3.surf,co=C3.corpo;_qA.copy(S.quaternion).invert();
+  _vA.set(MIR*a,y,z);(C3.quedaC||(C3.quedaC=new THREE.Vector3())).copy(S.position).add(_vA);
+  _vB.set(1,0,0).applyQuaternion(S.quaternion);const yaw=Math.atan2(-_vB.z,_vB.x);   // mantém pra onde ele estava virado e gira em cima disso
+  _qB.setFromEuler(_eA.set(rx,0,rz*MIR,'XYZ')).multiply(_qF.setFromAxisAngle(_up,yaw+ry));co.quaternion.copy(_qA).multiply(_qB);
+  _vB.set(0,0.78*s,0).applyQuaternion(co.quaternion);co.position.copy(_vA.applyQuaternion(_qA)).sub(_vB)}
+// soltaPrancha: a prancha solta. rola: giro em volta do próprio comprimento; gira: pro lado; bico: quanto o bico levanta
+function soltaPrancha(a,y,z,rola,gira,bico){const S=C3.surf,pr=C3.prancha;_qA.copy(S.quaternion).invert();_vB.set(1,0,0).applyQuaternion(S.quaternion);const yaw=Math.atan2(-_vB.z,_vB.x);
+  _qB.setFromAxisAngle(_up,yaw+gira*MIR).multiply(_qF.setFromEuler(_eA.set(rola,0,bico,'ZXY')));pr.quaternion.copy(_qA).multiply(_qB);pr.position.copy(_vA.set(MIR*a,y,z).applyQuaternion(_qA))}
 // ----- animação do surfista: molas (o corpo antecipa, passa um pouco do ponto e volta) + eventos
 // (levantar da remada, cavada, batida, aéreo com pegada na borda, aterrissagem, vaca com o corpo rolando)
 function mola(A,k,alvo,f,z,dt){const v=k+'V';A[v]=(A[v]||0)+(f*f*(alvo-A[k])-2*z*f*A[v])*dt;A[k]+=A[v]*dt}
@@ -1179,7 +1201,7 @@ function animaEvento(nome){const A=C3.an;if(!A)return;
     {const sg=(A.yr||0)>=0?1:-1,bat=/Batida/.test(nome);A.fgV=(A.fgV||0)+sg*(bat?9:6.5);A.pivK=bat?1:0;A.fpV=(A.fpV||0)+(bat?2.2:1.3);if(bat)A.fhV=(A.fhV||0)+0.9}}   // a prancha gira de vez embaixo dos pés: na batida a rabeta escorrega (pivô no pé da frente); na rasgada o pivô é a rabeta
   else if(/Floater/.test(nome))A.abre=1   // o floater não tem tranco: só abre os braços quando o ponto sai
   else if(/Cavada/.test(nome)){A.agV+=3;A.alcV+=4}}
-if(typeof add==='function'&&!add._anim){const _add=add;add=function(n){try{animaEvento(n)}catch(e){}return _add.apply(this,arguments)};add._anim=1}
+if(typeof add==='function'&&!add._anim){const _add=add;add=function(n){try{animaEvento(n);marcaManobra()}catch(e){}return _add.apply(this,arguments)};add._anim=1}
 const _qP=new THREE.Quaternion(),_qI=new THREE.Quaternion();
 // Ideia geral (pelo que se vê em vídeo de surfe e de jogo): ele NÃO fica agachado o tempo todo. Fica alto na linha e subindo a parede,
 // agacha fundo descendo, na cavada, no giro do topo e nos pousos; o corpo deita junto com a prancha nas curvas; os braços nunca param
@@ -1193,7 +1215,8 @@ function animaSurfista(air){const p=C3.p;if(!p)return;const dt=Math.min(0.05,C3.
     if((A.est==='remada'||A.est==='espera')&&P.state==='ride'){A.pop=0;A.fpV=(A.fpV||0)+1.6}   // levanta da remada (o peso vai pra rabeta e o bico sobe um instante)
     if(A.est==='air'&&P.state==='ride'){A.pouso=1;A.abre=1;A.pega=0;A.agV+=4;if(A.airT>0.95)A.comT=-0.45;
       {const v=volPrancha(),k=0.55+0.45*Math.min(1,A.airT/0.8);A.fhV=(A.fhV||0)-lerp(4.2,2.4,v)*k;A.fpV=(A.fpV||0)+2.4*k}}   // POUSO: a prancha afunda com o peso e volta (a rabeta primeiro, o bico levanta um instante)   // pouso: afunda nos joelhos com os braços em T
-    if(P.state==='wipe'){A.wt=0;const y=P.why||'';A.wTipo=/espuma/i.test(y)?1:/a[eé]reo|costas/i.test(y)?3:2;A.wSem=(t*7.3)%6.28}   // 3 quedas: espuma alcança, tombo, pouso ruim
+    if(P.state==='wipe'){A.wt=0;const y=P.why||'';A.wAlt=C3.surf.position.y;
+      C3.quedaC=null;{const q=P.wTipo||'';A.wTipo=q==='teto'||/teto/i.test(y)?4:q==='base'||/na base/i.test(y)?5:q==='espuma'||q==='tubo'||q==='secao'||/espuma/i.test(y)?1:q==='aereo'||q==='giro'||/a[eé]reo|costas/i.test(y)?3:q==='crista'?6:2}A.wSem=(t*7.3)%6.28}   // 5 quedas: 1 espuma (tomba e rola), 2 tombo (crista, bico), 3 pouso ruim, 4 teto do tubo (o lip arranca pra frente), 5 base do tubo (afunda na explosão), 6 crista (vai por cima com o lip, de lado)
     A.est=P.state}
   // relógios dos gestos curtos. A levantada dura 0,5 s (como na referência); perto do fim dela os braços abrem
   const pop0=A.pop;A.pop=Math.min(1,A.pop+dt/0.5);if(pop0<0.78&&A.pop>=0.78)A.abre=1;
@@ -1268,11 +1291,25 @@ function animaSurfista(air){const p=C3.p;if(!p)return;const dt=Math.min(0.05,C3.
   if(remS()){const r=Math.sin(t*7);A.fa=t*6.2;A.ux=A.uz=A.uxV=A.uzV=0;if(p.xb){posaRemada(A.fa,0,null,esperaK());return}
     posaSurfista(0,0,0.35+0.5*r);_M.makeBasis(V3(0,0,-1),V3(1,0,0),V3(0,-1,0));C3.corpo.quaternion.setFromRotationMatrix(_M);C3.corpo.position.set(-0.78*s,0.2,0);return}
   if(P.state==='wipe'){A.wt+=dt;const w=A.wt,tp=A.wTipo||2,sm=A.wSem||0;A.ux=A.uz=A.uxV=A.uzV=0;A.tras=0;A.jd=A.agD=0;A.pop=1;
-    if(tp===1){   // a espuma alcançou por trás: segue em pé, meio duro, quicando; a prancha treme e às vezes descola dos pés; vai sumindo na espuma
-      const qk=Math.sin(w*11+sm),q2=Math.sin(w*7.3+sm*2),some=sstep(1.05,1.8,w),desc=Math.max(0,Math.sin(w*5.2+sm))*0.13;
-      A.uE=0.75+0.35*q2;A.uD=0.6-0.3*Math.sin(w*9.1+sm);posaSurfista(0.32+0.2*qk,0.1*q2,0,0.2+0.25*q2,0,0);
-      C3.corpo.position.set(0,desc+0.03*qk-0.55*some,0);C3.corpo.rotation.set(0.1*q2,0,0.08*qk);
-      C3.prancha.position.set(0,-0.04*Math.abs(q2)-0.5*some,0);C3.prancha.rotation.set(0.14*Math.sin(w*23+sm),0.06*qk,0.1*Math.sin(w*17));return}
+    const sP=C3.surf.position;
+    if(tp===1||tp>=4){   // quedas da rodada 5, contadas em coordenadas do MUNDO a partir do ponto da física: a = pro lado que a onda corre, y = pra cima, z = pra praia (tombaCorpo e soltaPrancha fazem a conversão)
+      const hm=FACE*GM*VY,eH=clamp(hm/4.6,0.5,1.35);
+      if(tp===1){   // a espuma pega por trás: empurrão, mergulha de cabeça e rola dentro da espuma, sumindo e voltando; a prancha espirra pra frente
+        const e=sstep(0,0.22,w),rol=sstep(0.12,0.3,w)*(w-0.12),giro=1.15*e+7.6*rol;
+        A.uE=lerp(0.9,1.5+0.7*Math.sin(w*14+sm),e);A.uD=lerp(0.8,1.2+0.8*Math.sin(w*17+sm*2),e);A.pern=e*(0.6+0.4*Math.sin(w*12+sm));
+        posaSurfista(0.35+0.35*e+0.2*Math.sin(w*11+sm),0.25*Math.sin(w*9),0,0.6*Math.sin(w*7+sm),0,0);
+        tombaCorpo(0.5*e+0.7*w,Math.max(0.34,0.95*(1-e)+0.55*e+0.4*Math.abs(Math.sin(w*5.4+0.6))*e-0.35*sstep(0.85,1.15,w)),0.15+1.1*e+1.3*w,giro,0.35*Math.sin(w*4+sm)*e,0.5*Math.sin(w*6+sm)*e,s);
+        soltaPrancha(1.1*e+1.5*w,0.15+(1.5*Math.sin(Math.PI*clamp(w/0.62,0,1))+0.12*Math.sin(w*9))*eH,0.6*e+1.9*Math.min(w,0.9),5.2*Math.min(w,0.62),1.9*Math.min(w,0.8),0);return}
+      if(tp===4||tp===6){const cr=tp===6?1:0;   // bateu no teto: o lip pega no peito e arranca ele da prancha pra frente; atravessa o lençol, vai por cima junto com a água e bate de costas lá embaixo. A prancha segue sozinha um instante e vira
+        const cai=clamp(w/0.42,0,1),h0=Math.max(0.7,(A.wAlt||0)-sP.y+0.95),af=sstep(0.55,0.95,w);
+        A.uE=lerp(1.2,2.2,cai)+0.3*Math.sin(w*15);A.uD=lerp(1.2,1.9,cai)+0.3*Math.sin(w*13+1);A.pern=cai;posaSurfista(0.2+0.25*cai,0,0,0.4*Math.sin(w*6),0,0);
+        tombaCorpo(0.3*cai+0.5*w,Math.max(0.12-sP.y+0.12,lerp(h0+0.3*Math.sin(Math.PI*cai),0.25-sP.y,cai*cai))-0.7*af+0.35*Math.sin(Math.PI*clamp((w-0.45)/0.5,0,1)),hm*0.95*Math.pow(cai,0.8)+0.6*w,(cr?0.4:-0.5)*cai+(cr?3.1:4.4)*Math.pow(cai,1.3)+(cr?3:1.6)*Math.max(0,w-0.42),(0.5+1.4*cr)*cai,(0.4-1.5*cr)*cai,s);
+        cr?soltaPrancha(-0.9*w,Math.max(0.15-sP.y,0.2+0.9*Math.sin(Math.PI*cai)-(h0-0.4)*sstep(0.3,0.75,w)),hm*0.75*sstep(0.12,0.75,w)+0.8*w,4.4*Math.min(w,0.75),2.2*w,0.3):soltaPrancha(1.6*Math.min(w,0.7),0.1+0.35*Math.sin(Math.PI*cai),0.1+0.5*w,-2.6*sstep(0.1,0.6,w),0.8*w,0);return}
+      // base: a cortina cai em cima, as pernas somem, ele afunda no meio da explosão; a prancha, presa no fundo, sobe em pé com o bico pra cima
+      const af=sstep(0.02,0.34,w),vol=sstep(0.55,0.95,w);
+      A.uE=lerp(0.6,2.3,af);A.uD=lerp(0.6,2.1,af);A.pern=0.6*af;posaSurfista(0.45+0.45*af*(1-vol),0.1,0,0.5*Math.sin(w*8),0,0);
+      tombaCorpo(-0.3*af,0.95-1.15*af+0.62*vol,0.15*af+0.5*w,0.9*af+2.2*Math.max(0,w-0.5),0.4*af,0.5*Math.sin(w*5)*af,s);
+      soltaPrancha(0.25+0.5*w,0.05+0.95*sstep(0.12,0.5,w)*(1-0.55*sstep(0.75,1.1,w)),0.35*w,0,0.7*w,1.35*sstep(0.08,0.42,w)-0.9*sstep(0.75,1.1,w));return}
     if(tp===3){   // pouso ruim: cai de costas com os braços bem abertos, afunda até sobrar cabeça e braço; a prancha espirra pra frente
       const e=sstep(0,0.42,w),af=sstep(0.42,0.78,w),fim=sstep(1.0,1.5,w),pv=sstep(0,0.8,w);
       A.uE=lerp(1.1,1.9,af);A.uD=lerp(1.0,0.4,af);posaSurfista(0.25+0.3*af,0,0,0.1,0,0);
@@ -1305,23 +1342,34 @@ function camera(dt){
   // rem = espera e remada vistas de bem longe (surfista pequeno), e a câmera aproxima no drop;
   // sec = existe uma seção pra fechar à frente: a câmera adianta mais e recua um pouco pra ela aparecer cedo.
   // Os dois andam por uma mola sem balanço (chegam suave, sem tranco e sem tremer).
-  const E=C3.camE&&C3.camE.wv===WV?C3.camE:(C3.camE={wv:WV,rem:P.state==='remada'?1:0,remV:0,sec:0,secV:0,tub:0,tubV:0});
+  const E=C3.camE&&C3.camE.wv===WV?C3.camE:(C3.camE={wv:WV,rem:P.state==='remada'?1:0,remV:0,sec:0,secV:0,tub:0,tubV:0,sob:0,sobV:0,des:0,desV:0,vac:0,vacV:0});
   const mole=(q,alvo,w)=>{const v=q+'V';E[v]+=((alvo-E[q])*w*w-2*w*E[v])*dt;E[q]+=E[v]*dt};
   mole('rem',P.state==='remada'?clamp((0.92-(P.rem||0))/0.38,0,1):0,4.4);
   mole('sec',typeof SEC!=='undefined'&&SEC&&P.state!=='remada'&&P.state!=='wipe'&&SEC.x1>P.x?1:0,6.5);
-  mole('tub',P.state==='ride'&&P.inTube?1:0,3.2);
+  mole('tub',P.state==='ride'&&P.inTube?1:0,3.2);mole('vac',P.state==='wipe'?1:0,5);   // vac (rodada 5): na queda a câmera abre um pouco, pra caber o tombo, a prancha solta e a onda indo embora
   const rem=clamp(E.rem,0,1),sec=clamp(E.sec,0,1),tub=clamp(E.tub,0,1);
   // rodada 3 (Maré): câmera uns 22% mais perto em qualquer onda (era 2.25+3.15*hm). O surfista passa a ocupar perto de 32% da altura da tela em 2 pés, 15% em 6 pés e 10% em 20 pés,
   // e a onda inteira (do pé ao lip) continua cabendo. Pra não perder a leitura, ela ABRE quando há o que ler: 20% com seção à frente (era 10%) e 20% dentro do tubo (tub), onde também adianta mais pra boca aparecer.
-  const base=(1.75+2.36*hm)/asp*(typeof CTRL!=='undefined'&&CTRL.cam?CTRL.cam:1),longe=base*(0.42*rem+0.2*Math.max(sec,tub))*(1-k);
-  _a.set(S.x+MIR*lerp(hm*0.25-0.1,2.8+hm*0.3,k),lerp(hc*1.03+0.3+ar*0.6,S.y+0.35+hm*0.18,k),lerp(base+Math.max(0,S.z-1)*0.85+ar*1.1,S.z+0.35+hm*0.12,k));   // se ele vai pro mar aberto, a câmera recua junto
-  C3.camPos.lerp(_a,Math.min(1,dt*2.2));
-  _b.set(S.x+MIR*lerp(0,-3.5,k),lerp(hc*0.4+ar*0.85,S.y+0.25+hm*0.12,k),lerp(-hm*0.3+Math.max(0,S.z-1)*0.5,S.z,k));C3.camLook.lerp(_b,Math.min(1,dt*5));
+  const base=(1.75+2.36*hm)/asp*(typeof CTRL!=='undefined'&&CTRL.cam?CTRL.cam:1),longe=base*(0.42*rem+0.2*Math.max(sec,tub)+0.34*clamp(E.vac,0,1))*(1-k);
+  _a.set(S.x+MIR*lerp(hm*0.25-0.1,2.8+hm*0.3,k),lerp(hc*1.03+0.3+ar*0.22,S.y+0.35+hm*0.18,k),lerp(base+Math.max(0,S.z)*1.25+ar*0.5,S.z+0.35+hm*0.12,k));   // se ele vai pro mar aberto, a câmera recua junto (rodada 5: um pouco mais do que ele anda, pra ele não crescer na tela)
+  {const zv=C3.camPos.z;C3.camPos.lerp(_a,Math.min(1,dt*2.2));if(_a.z>zv)C3.camPos.z=zv+(_a.z-zv)*Math.min(1,dt*4.5)}   // recuar é mais rápido que aproximar
+  _b.set(S.x+MIR*lerp(0,-3.5,k),lerp(hc*0.4+ar*0.3,S.y+0.25+hm*0.12,k),lerp(-hm*0.3+Math.max(0,S.z-1)*0.5,S.z,k));C3.camLook.lerp(_b,Math.min(1,dt*5));
   const fv=lerp(30,52,k);if(Math.abs(C3.cam.fov-fv)>0.05){C3.cam.fov=fv;C3.cam.updateProjectionMatrix()}
   // a câmera olha ADIANTE do surfista, no sentido em que a onda corre (MIR cuida da onda de esquerda): ele fica a uns 40% da largura
   // da tela, com mais onda à frente (com seção à frente, uns 33%). O quanto adianta é uma fração da meia largura do que a tela mostra.
   const meia=(C3.camPos.z+longe-S.z)*Math.tan(fv*Math.PI/360)*C3.cam.aspect,adi=MIR*meia*lerp(lerp(0.2,0.34,sec),0.4,tub)*(1-k);
   C3.cam.position.set(C3.camPos.x+adi,C3.camPos.y,C3.camPos.z+longe);C3.cam.lookAt(_c.set(C3.camLook.x+adi,C3.camLook.y,C3.camLook.z));
+  // rodada 5: o surfista NUNCA sai do quadro na vertical. Mede onde a cabeça e a prancha cairiam na tela (-1 a 1) sem correção: passando da folga, a câmera sobe (sob) ou olha mais pra baixo (des), em metros.
+  // A correção entra por mola, sem tranco; se a mola atrasar e ele for encostar na borda, um limite duro garante o quadro. Na volta a mola solta devagar.
+  {const vv=C3.cam.position,dx=_c.x-vv.x,dy=_c.y-vv.y,dz=_c.z-vv.z,dl=Math.hypot(dx,dy,dz),tg=Math.tan(fv*Math.PI/360),noAr=P.state==='air',qC=P.state==='wipe'&&C3.an&&C3.an.est==='wipe'?C3.quedaC:null,zS=qC?qC.z:S.z,cab=qC?qC.y+0.7:S.y+(P.state==='remada'?0.9:noAr?1.45:1.6),pes=qC?Math.max(0,qC.y-0.6):S.y-0.25;
+    const fz=-dz/dl,fy=dy/dl,na=y=>{const ry=y-vv.y,rz=vv.z-zS,pr=rz*fz+ry*fy;return[(ry*fz-rz*fy)/(pr*tg),pr*tg]};   // altura na tela e metros por unidade de tela
+    // antecipa: soma o quanto ele vai andar em 0,13 s, pra câmera já sair junto com o salto (sem isso ela chegava tarde e dava um tranco no limite)
+    {const v=dt>0.004&&E.yS!==undefined&&!qC?clamp((S.y-E.yS)/dt,-14,14):0;E.yS=S.y;E.yV=(E.yV||0)+(v-(E.yV||0))*Math.min(1,dt*14)}
+    const c=na(cab+Math.max(0,E.yV)*0.13),p2=na(pes+Math.min(0,E.yV)*0.05),c0=na(cab),p0=na(pes),jt=(v,a)=>{const e=v-a;return e<=-0.2?0:e>=0.2?e:(e+0.2)*(e+0.2)/0.8};   // joelho macio: começa a corrigir um pouco antes da folga
+    const s1=jt(c[0],0.78)*c[1],s2=jt(-p2[0],0.66)*p2[1],w1=s1>E.sob?11:6,w2=s2>E.des?11:4.2;mole('sob',s1,w1);mole('des',s2,w2);
+    const m1=(c0[0]-0.96)*c0[1],m2=(-p0[0]-0.95)*p0[1];if(E.sob<m1){E.sob=m1;E.sobV=Math.max(E.sobV,0)}if(E.des<m2){E.des=m2;E.desV=Math.max(E.desV,0)}
+    const a=Math.max(0,E.sob)*(1-k),b=Math.max(0,E.des)*(1-k);
+    if(a+b>0.001){vv.y+=a-0.35*b;vv.y=Math.max(1.1,vv.y);C3.cam.lookAt(_c.set(_c.x,_c.y+a-b*(0.35+0.65*dl/Math.max(1,vv.z-zS)),_c.z))}}
   // faixa de espuma em primeiro plano: fica no mar (correndo devagar pra praia) e some quando a câmera aproxima no drop
   if(C3.faixa){const fa=sstep(0.3,0.9,rem)*(1-k),F=C3.faixa;F.visible=fa>0.01;
     if(F.visible){const zc=C3.cam.position.z;if(!C3.faixaE||C3.faixaE.wv!==WV)C3.faixaE={wv:WV,z:zc*0.47,l:zc*0.26};const Q=C3.faixaE;Q.z+=0.35*dt;
@@ -1381,10 +1429,24 @@ function particulas(dt){
   // borrifos da física
   const pa=C3.pts.obj.geometry.attributes.position.array;let n=0;
   const hW=FACE*GM*VY,eL=Math.pow(clamp(hW/4.6,0.3,2.2),0.75);C3.pts.obj.material.size=clamp(0.07+0.014*hW,0.08,0.2);
-  // pouso do aéreo: um ANEL de espuma branca abre em volta da prancha, deitado na face, e some em meio segundo
-  if(C3.estA==='air'&&P.state==='ride'&&C3.bol){const eA=Math.pow(clamp(hW/4.6,0.42,1.4),0.6),rA=(0.55+0.1*Math.min(hW,6))*Math.min(1,eA*1.15),hS=TROUGH-P.y;   // eA: o anel acompanha o tamanho da onda (em onda pequena a câmera fica perto e ele não pode virar uma nuvem)
-    for(let i=0;i<26;i++){const a=i/26*6.2832+Math.random()*0.25,cs=Math.cos(a),sn=Math.sin(a),vv=(0.9+0.6*Math.random())*eA,sx=P.x+cs*rA*1.5/(GM*XS);faceMundo(sx,Math.max(4,hS+sn*rA*0.8/(GM*VY)),10,_b);
-      C3.bol.push({sx,x:0,y:_b.y,z:_b.z+0.05,vx:cs*vv*1.4,vy:sn*vv*0.6+0.4*eA,vz:0.25+0.3*Math.random(),t0:(0.42+0.25*Math.random())*eA,l:0.5+0.2*Math.random(),L:0,s:Math.random(),g:1.2,a:0.9,f:0.3});C3.bol[C3.bol.length-1].L=C3.bol[C3.bol.length-1].l}}
+  // pouso do aéreo (rodada 5; antes era um anel de nuvens em volta dele, que lia como rosca de fumaça): respingo BAIXO e rápido, jogado pra trás e pros lados da prancha.
+  // pou = força do pouso, de 0 (pulinho: quase nada) a 1 (salto grande); sai do tempo de voo.
+  const pousou=C3.estA==='air'&&P.state==='ride',pou=pousou?sstep(0.3,1.25,P.arT||0):0;
+  if(pousou&&C3.plu){const eA=Math.pow(clamp(hW/4.6,0.42,1.6),0.6),S=C3.surf.position,cs=Math.cos(P.th),sn=Math.sin(P.th),sx=P.x,NP=Math.round(5+75*pou);
+    for(let i=0;i<NP&&C3.plu.length<2380;i++){const ld=i%2?1:-1,ab=0.25+0.75*Math.random(),v=eA*(1.4+3.6*pou)*(0.35+0.65*Math.random()),rb=(Math.random()-0.35)*0.7;   // ld: um respingo pra cada borda da prancha, aberto em V pra trás
+      C3.plu.push({sx,x:-MIR*cs*rb,y:S.y+0.04+sn*rb*0.6,z:S.z+0.06+ld*0.12,vx:-MIR*cs*v*(1.05-0.55*ab)-MIR*sn*ld*v*ab*0.5,vy:v*(0.28+0.4*Math.random())+0.35+cs*ld*v*ab*0.22,vz:0.3*v*ab*(ld>0?1:0.25),l:0.16+0.24*Math.random()*(0.6+0.6*pou)})}
+    if(pou>0.15&&C3.bol)for(let i=0;i<3+7*pou;i++){const ld=i%2?1:-1,rb=0.15+0.65*Math.random();   // e um pouco de água branca colada na borda, que some em um quarto de segundo
+      C3.bol.push({sx,x:-MIR*cs*rb,y:S.y+0.02+sn*rb*0.6,z:S.z+0.1+0.14*ld,vx:-MIR*cs*(0.8+1.4*Math.random())*eA,vy:0.25+0.5*Math.random()*pou,vz:0.25*ld+0.2,t0:(0.16+0.2*Math.random()*pou)*eA,l:0.2+0.16*Math.random(),L:0,s:Math.random(),g:2.4,a:0.55+0.25*pou,f:0.2});C3.bol[C3.bol.length-1].L=C3.bol[C3.bol.length-1].l}}
+  // queda (rodada 5): a explosão de espuma nasce em volta DELE, forte e localizada (uns 2 a 3 m), em vez de cobrir a tela
+  if(P.state==='wipe'&&C3.bol&&C3.surf){const w=C3.an?C3.an.wt:0,tp=C3.an&&C3.an.wTipo||2,novo=C3.estA!=='wipe',S=C3.quedaC||C3.surf.position,eA=Math.pow(clamp(hW/4.6,0.42,1.5),0.6),zF=tp===5?hW*0.56:-0.25;   // zF: na base do tubo a explosão nasce onde a cortina bate, na frente do lençol
+    const bola=(r,sobe,tam,vida,al)=>{const a=Math.random()*6.2832,q=r*Math.sqrt(Math.random());if(C3.bol.length>=1050)return;
+      C3.bol.push({sx:camX+MIR*S.x/(GM*XS),x:Math.cos(a)*q,y:Math.max(0.08,S.y-0.45+0.3*Math.random()),z:S.z+Math.sin(a)*q*0.7+zF,vx:Math.cos(a)*(0.6+1.1*Math.random())*eA,vy:sobe*(0.4+0.6*Math.random())*eA,vz:Math.sin(a)*0.7*eA,t0:tam*(0.7+0.6*Math.random())*eA,l:vida*(0.7+0.6*Math.random()),L:0,s:Math.random(),g:4.2,a:al,f:0.35});C3.bol[C3.bol.length-1].L=C3.bol[C3.bol.length-1].l};
+    const pinga=(n,v)=>{for(let i=0;i<n&&C3.plu.length<2380;i++){const a=(Math.random()-0.5)*2.4,q=v*(0.35+0.65*Math.random())*eA;C3.plu.push({sx:camX+MIR*S.x/(GM*XS),x:(Math.random()-0.5)*0.8,y:Math.max(0.05,S.y-0.4),z:S.z+0.35+zF,vx:Math.sin(a)*q,vy:Math.cos(a)*q,vz:(Math.random()-0.2)*q*0.5,l:0.35+0.4*Math.random()})}};
+    if(novo)C3.qBum=tp===3?0.3:tp===5?0.1:tp===4||tp===6?0.38:0.05;   // a hora em que o corpo bate na água, em cada queda
+    if(w>=C3.qBum){C3.qBum=9;const f=tp===5?1.6:tp===4||tp===6?1.45:1;for(let i=0;i<20*f;i++)bola(0.75*f,(1.2+3.4*i/(20*f))*f,0.62,0.6,0.92);pinga(48*f,4.8*f);
+      // e uma folha de água que abre pra cima no ponto da batida (a mesma do leque das manobras)
+      if(C3.leq){const q=C3.leq.reduce((a,b)=>a.l<b.l?a:b);q.l=q.L=0.6;q.sx=camX+MIR*S.x/(GM*XS);q.y=0.05+Math.max(0,S.y-0.6);q.z=S.z+(tp===5?zF:-0.1);q.a=0;q.R=2.1*eA*f;q.m.material.uniforms.uS.value=Math.random()*50}}
+    else if(C3.qBum===9&&w<0.95&&Math.random()<dt*22)bola(0.8,0.9,0.34,0.5,0.7)}
   C3.estA=P.state;
   // rodada 3: água em volta da prancha. (a) borrifo fino da borda que enterra na curva: névoa de pingos miúdos jogada pra fora da curva e pra trás, mais forte quanto mais fechada e rápida a curva
   if(P.state==='ride'&&C3.plu&&C3.plu.length<2300&&C3.surf){const w=Math.abs(P.tr||0),vk=typeof kmh==='function'?kmh():30,f=clamp((w-0.9)/1.6,0,1)*clamp((vk-14)/16,0,1);
@@ -1394,28 +1456,35 @@ function particulas(dt){
   // (b) parado ou lento: espuma leve em volta da prancha (a prancha pesa na água e mexe a superfície). Some assim que ele pega velocidade
   if((P.state==='ride'||P.state==='remada')&&C3.bol&&C3.bol.length<850&&C3.surf){const vk=typeof kmh==='function'?kmh():30,f=P.state==='remada'?0.22:clamp((17-vk)/7,0,1);
     if(f>0&&Math.random()<f*16*Math.min(0.05,dt)){const S=C3.surf.position,a=Math.random()*6.2832,r=0.4+0.45*Math.random(),e2=Math.pow(clamp(hW/4.6,0.5,1.2),0.5);
-      C3.bol.push({sx:camX+MIR*(S.x+Math.cos(a)*r*1.25)/(GM*XS),x:0,y:Math.max(0.04,S.y+0.03),z:S.z+Math.sin(a)*r*0.55+0.06,vx:Math.cos(a)*0.12,vy:0,vz:0.12,t0:(0.11+0.1*Math.random())*e2,l:0.5+0.4*Math.random(),L:0,s:Math.random(),g:0,a:0.42,f:0.4});C3.bol[C3.bol.length-1].L=C3.bol[C3.bol.length-1].l}}
+      C3.bol.push({sx:camX+MIR*(S.x+Math.cos(a)*r*1.25)/(GM*XS),x:0,y:Math.max(0.04,S.y+0.03),z:S.z+Math.sin(a)*r*0.55+0.06,vx:Math.cos(a)*0.12,vy:0,vz:0.12,t0:(0.11+0.1*Math.random())*e2,l:0.5+0.4*Math.random(),L:0,s:Math.random(),g:0,a:0.26,f:0.4});C3.bol[C3.bol.length-1].L=C3.bol[C3.bol.length-1].l}}
+  // rodada 5: aéreo armado (P.fk): um risco curto de spray sai da rabeta enquanto ele sobe pro lip
+  if(P.state==='ride'&&P.fk&&C3.plu&&C3.plu.length<2300&&C3.surf){const S=C3.surf.position,cs=Math.cos(P.th),sn=Math.sin(P.th),f=0.6+0.4*(P.fk.f||0),nb=Math.min(18,Math.round(11*f*Math.min(2,dt*60)));
+    for(let i=0;i<nb;i++){const v=eL*(2.2+2.6*Math.random())*f,ab=(Math.random()-0.5)*0.5;C3.plu.push({sx:P.x,x:-MIR*cs*0.62,y:S.y+sn*0.5+0.06,z:S.z+0.1,vx:-MIR*(cs+sn*ab)*v,vy:(sn+Math.abs(cs)*ab+0.12)*v,vz:0.35+0.3*Math.random(),l:0.13+0.17*Math.random()})}}
+  // dentro do tubo, perto de cair (P.tuboFaixa.risco): o lençol embranquece e se rasga em volta da cabeça (teto) ou dos pés (base). Quem desenha é o shader da cortina (uRea)
+  if(C3.cortMat){const q=P.state==='ride'?P.tuboFaixa:null,S=C3.surf.position,al=q&&q.fora?0.25+0.75*q.risco:0;C3.reaK=(C3.reaK||0)+(al-(C3.reaK||0))*Math.min(1,dt*(al>(C3.reaK||0)?12:6));
+    if(q&&q.fora)C3.reaL=q.fora;C3.cortMat.uniforms.uRea.value.set(S.x+MIR*camX*GM*XS,S.y+((C3.reaL||1)<0?1.25:0.1),C3.reaK,(0.75+0.5*C3.reaK)*clamp(hW/4.6,0.7,1.3))}
   reflexoSurfista();
   let novos=0;for(const p of parts)if(!p._v)novos++;const raj=novos>=20;   // rajada = batida, rasgada ou pouso (muitos pingos de uma vez); senão é o spray contínuo da curva
   let lqA=0;if(raj){let mx=0,my=0;for(const p of parts)if(!p._v){mx+=p.vx;my+=p.vy}lqA=-MIR*(Math.cos(P.th)>=0?1:-1)*(0.5+0.25*clamp(Math.abs(Math.atan2(mx*XS,Math.max(1,-my)*VY)),0,1))}   // eixo do leque: pra cima e pra trás do surfista (de onde ele veio)
   // Quarta volta: o corpo do leque é uma FOLHA em leque (montaLeque), cheia de água branca em fios e véu, com 2 a 3 pranchas de largura. Nasce no meio dos pingos da rajada (a rabeta).
   C3.leqT=(C3.leqT||0)+dt;
-  if(raj&&C3.leq&&C3.leqT>0.14){let sx=0,sy=0,sz=0,c=0;for(const p of parts)if(!p._v){sx+=p.x;sy+=p.y;sz+=p.z||0;c++}
+  if(raj&&pousou){for(const p of parts)if(!p._v&&Math.random()>pou*0.8){p._v=1;p.l=0}}   // pouso fraco: quase nenhum pingo da física
+  if(raj&&C3.leq&&C3.leqT>0.14&&(!pousou||pou>0.35)&&P.state!=='wipe'){let sx=0,sy=0,sz=0,c=0;for(const p of parts)if(!p._v){sx+=p.x;sy+=p.y;sz+=p.z||0;c++}
     const F=C3.leq.reduce((a,b)=>a.l<b.l?a:b);faceMundo(sx/c,TROUGH-sy/c,sz/c,_b);C3.leqT=0;
-    F.l=F.L=0.55;F.sx=sx/c;F.y=_b.y;F.z=_b.z+0.06;F.a=lqA;F.R=clamp(3.7*Math.pow(clamp(hW/4.6,0.35,1.4),0.8)*(typeof kmh==='function'?clamp(kmh()/40,0.75,1.2):1),1.2,4.8);F.m.material.uniforms.uS.value=Math.random()*50}
+    F.l=F.L=0.55;F.sx=sx/c;F.y=_b.y;F.z=_b.z+0.06;F.a=lqA;F.R=clamp(3.7*Math.pow(clamp(hW/4.6,0.35,1.4),0.8)*(typeof kmh==='function'?clamp(kmh()/40,0.75,1.2):1),1.2,4.8)*(pousou?0.2+0.3*pou:1);F.m.material.uniforms.uS.value=Math.random()*50}
   if(C3.leq)for(const F of C3.leq){F.l-=dt;const on=F.l>0&&F.sx!==undefined;F.m.visible=on;if(!on)continue;
     const tt=F.L-F.l,g=1-Math.exp(-tt/0.11),ca=Math.cos(F.a),sa=Math.sin(F.a),la=F.m.geometry.attributes.position.array,X0=MIR*(F.sx-camX)*GM*XS;
     for(let j=0;j<F.NR;j++){const rj=j/(F.NR-1),rad=F.R*g*rj;
       for(let i=0;i<F.NA;i++){const a=i/(F.NA-1)*2-1,an=F.a+a*0.95*(0.65+0.35*g),o=(j*F.NA+i)*3,bx=a*0.5*(1-0.5*rj);
         la[o]=X0+Math.sin(an)*rad+ca*bx;la[o+1]=Math.max(0.02,F.y+Math.cos(an)*rad-sa*bx-3.5*tt*tt*rj);la[o+2]=F.z+rad*0.1+0.15*rad*a*a}}   // abre num plano em pé ao longo da onda, um pouco à frente da parede (pra trás ele entraria na água) e curvo nas pontas; a borda de fora pesa e cai
     F.m.geometry.attributes.position.needsUpdate=true;F.m.material.uniforms.uK.value=tt/F.L}
-  for(const p of parts){if(n>=C3.pts.n)break;faceMundo(p.x,TROUGH-p.y,p.z||0,_a);pa.set([_a.x,_a.y,_a.z],n*3);n++;
+  for(const p of parts){if(n>=C3.pts.n)break;if(p.l<=0)continue;faceMundo(p.x,TROUGH-p.y,p.z||0,_a);pa.set([_a.x,_a.y,_a.z],n*3);n++;
     // leque de spray das batidas, rasgadas e pousos: parte dos pingos da rajada vira também uma nuvem branca que voa junto, cresce e some logo
     // Em vez de uma nuvem redonda, um LEQUE (4 nuvens pequenas por pingo, das lentas e maiores perto da prancha às rápidas e miúdas na borda): saem do ponto do borrifo (a rabeta), abertas num plano em pé ao longo da onda
     // (uns 40 graus pra cada lado de um eixo inclinado pro lado do jato), sobem e vão pra trás da crista. As mais rápidas desenham a borda do leque.
     // Terceira volta: o leque agora é de FIOS. Cada pingo da rajada solta 5 pinguinhos brancos na mesma direção, cada um mais rápido que o outro (desenham um risco que abre e some em menos de meio segundo),
     // e só uma nuvem branca pequena na base (o véu), que some rápido. Antes eram 4 nuvens grandes por pingo, que liam como bolas de fumaça cinza.
-    if(!p._v){p._v=1;if(raj&&Math.random()<0.85){const fa=lqA+(Math.random()-0.5)*1.3,sf=Math.sin(fa),cf=Math.cos(fa),v0=eL*(2.2+2.2*Math.random());
+    if(!p._v){p._v=1;if(raj&&!pousou&&Math.random()<0.85){const fa=lqA+(Math.random()-0.5)*1.3,sf=Math.sin(fa),cf=Math.cos(fa),v0=eL*(2.2+2.2*Math.random());
       if(C3.plu)for(let j=2;j<5&&C3.plu.length<2390;j+=2){const vv=v0*(0.45+0.3*j);C3.plu.push({sx:p.x,x:0,y:_a.y,z:_a.z+0.05,vx:sf*vv,vy:cf*vv,vz:-vv*0.22,l:0.2+0.07*j+0.1*Math.random()})}}}}   // só os pingos rápidos, que soltam da borda do leque (o corpo do leque é a folha de montaLeque)
   C3.pts.obj.geometry.setDrawRange(0,n);C3.pts.obj.geometry.attributes.position.needsUpdate=true;
   // névoa do 3D
@@ -1430,7 +1499,10 @@ function particulas(dt){
       if(b<C3.bolP.n&&q.l>0){const k=1-q.l/q.L;bp[b*3]=MIR*(q.sx-camX)*GM*XS+q.x;bp[b*3+1]=q.y;bp[b*3+2]=q.z;bt[b]=q.t0*(1+k*0.9);
         ba[b]=Math.min(1,k/0.12)*Math.min(1,q.l/(q.f||0.6))*0.95*(q.a===undefined?1:q.a);bs[b]=q.s;b++}}
     C3.bol=C3.bol.filter(q=>q.l>0);g.setDrawRange(0,b);for(const a of['position','aTam','aA','aS'])g.attributes[a].needsUpdate=true;
-    const u=C3.bolP.obj.material.uniforms;u.uT.value=t;u.uEsc.value=C3.R.getDrawingBufferSize(_posV).y/(2*Math.tan(C3.cam.fov*Math.PI/360))}
+    const u=C3.bolP.obj.material.uniforms;u.uT.value=t;
+    // a janela abre na queda (e de leve quando a espuma já está passando por ele): acompanha o corpo, não o ponto da física
+    {const qd=P.state==='wipe'?(C3.an&&C3.an.wTipo===5?(C3.an.wt<0.5?0.1:0.7):C3.an&&C3.an.wTipo===4?0.55:1):P.state==='ride'&&P.x<curlX+40?0.6:0;C3.janK=(C3.janK||0)+(qd-(C3.janK||0))*Math.min(1,dt*9);
+      C3.cam.updateMatrixWorld();_c.copy(C3.surf.position);if(P.state==='wipe'&&C3.quedaC)_c.copy(C3.quedaC);else _c.y+=0.7;_c.applyMatrix4(C3.cam.matrixWorldInverse);u.uJan.value.set(_c.x,_c.y,_c.z,C3.janK);u.uJanR.value=1.15}u.uEsc.value=C3.R.getDrawingBufferSize(_posV).y/(2*Math.tan(C3.cam.fov*Math.PI/360))}
   C3.nevP.obj.geometry.setDrawRange(0,m);C3.nevP.obj.geometry.attributes.position.needsUpdate=true;
   // chuva (tempestade)
   C3.chuva.obj.visible=false;
@@ -1449,20 +1521,32 @@ function particulas(dt){
 // esteira da prancha (rodada 3): os pontos ficam presos NA ÁGUA. A onda passa por baixo deles, então cada ponto SOBE a face (y diminui),
 // mais rápido quanto mais alto está: a fita estica e é levada pra cima com a parede. Some em uns 2,4 s, ou antes se chegar no lip ou ficar atrás da quebra.
 // Logo atrás da prancha a fita tem um sulco (um V escuro com as bordas brancas) que fecha em meio segundo: quem desenha é o shader de C3.wkM (uVida = duração em segundos).
-function rastroEspuma(dt){const W=C3.wk,ok=P.state==='ride'&&(!C3.an||C3.an.pop>=0.6),VIDA=2.4;
+function rastroEspuma(dt){const W=C3.wk,ok=P.state==='ride'&&(!C3.an||C3.an.pop>=0.6),VIDA=6.5;
   if(ok){const cs=Math.cos(P.th),sn=Math.sin(P.th),bx=P.x-cs*16,by=P.y-sn*16,u=W[W.length-1];
-    if(!u||C3.wkCorte||Math.hypot(bx-u.x,(by-u.y)*0.45)>6)W.push({x:bx,y:by,l:1,c:C3.wkCorte||!u?1:0,w:0.14+Math.min(0.2,Math.abs(P.tr||0)*0.045)+0.07*clamp(P.s/(500*KV),0,1)});C3.wkCorte=0}else C3.wkCorte=1;
+    if(!u||C3.wkCorte||Math.hypot(bx-u.x,(by-u.y)*0.45)>9)W.push({n:C3.wkN=(C3.wkN||0)+1,x:bx,y:by,l:1,c:C3.wkCorte||!u?1:0,w:0.14+Math.min(0.2,Math.abs(P.tr||0)*0.045)+0.07*clamp(P.s/(500*KV),0,1)});C3.wkCorte=0}else C3.wkCorte=1;
   for(const q of W){const H=Math.max(1,TROUGH-lipY(q.x)),v=(TROUGH-q.y)/H;q.H=H;   // v: 0 no pé da onda, 1 no lip (negativo na água lisa da frente, que também vem vindo pra onda)
-    q.y-=H*(0.1+0.22*clamp(v,0,1))*dt;
-    q.l-=dt/VIDA*(1+6*sstep(0.74,0.96,v)+(q.x<curlX-30?3:0))}
-  while(W.length&&(W[0].l<=0||W.length>150))W.shift();
+    const id=(1-q.l)*VIDA;q.y-=H*(0.1+0.22*clamp(v,0,1))*(1-0.93*sstep(0.9,2.4,id))*dt;   // o rastro sobe com a água; depois que a espuma some, o caminho assenta na parede e fica legível
+    q.l-=dt/VIDA*(1+(id<2.4?0:5)*sstep(0.9,1,v)+(q.x<curlX-30?8:0))}
+  while(W.length&&(W[0].l<=0||W.length>340||W[0].x<camX-900))W.shift();   // (atrás de camX-900 a onda nem é desenhada)
+  // leve: passada a fase de espuma, o caminho fica com um ponto em cada três (menos os marcados e os cortes)
+  for(let i=W.length-2;i>0;i--){const q=W[i];if(q.fino||(1-q.l)*VIDA<2.4)continue;q.fino=1;if(!q.c&&!q.m&&!W[i+1].c&&q.n%3)W.splice(i,1)}
   const g=C3.wkM.geometry,pa=g.attributes.position.array,ua=g.attributes.uv.array;C3.wkM.material.uniforms.uVida.value=VIDA;
   for(let i=0;i<W.length;i++){const q=W[i],a=W[Math.max(0,i-1)],b=W[Math.min(W.length-1,i+1)];
     const dx=(b.x-a.x)*GM*XS,dh=-(b.y-a.y)*GM*VY,L=Math.hypot(dx,dh)||1,ag=Math.max(0,1-q.l),teto=q.H*0.97;
-    const hw=(q.c||(W[i+1]&&W[i+1].c))?0:q.w*(0.75+1.0*ag)*Math.min(1,(W.length-1-i)/3+0.3),ox=-dh/L*hw/(GM*XS),oh=dx/L*hw/(GM*VY);
+    const hw=(q.c||(W[i+1]&&W[i+1].c))?0:q.w*(0.75+1.0*Math.min(1,ag*2.7))*Math.min(1,(W.length-1-i)/3+0.3),ox=-dh/L*hw/(GM*XS),oh=dx/L*hw/(GM*VY);
     faceMundo(q.x+ox,Math.min(teto,TROUGH-q.y+oh),4,_a);pa[i*6]=_a.x;pa[i*6+1]=_a.y;pa[i*6+2]=_a.z;faceMundo(q.x-ox,Math.min(teto,TROUGH-q.y-oh),4,_a);pa[i*6+3]=_a.x;pa[i*6+4]=_a.y;pa[i*6+5]=_a.z;
     ua[i*4]=-1;ua[i*4+1]=ag;ua[i*4+2]=1;ua[i*4+3]=ag}
-  g.setDrawRange(0,Math.max(0,(W.length-1)*6));g.attributes.position.needsUpdate=true;g.attributes.uv.needsUpdate=true}
+  g.setDrawRange(0,Math.max(0,(W.length-1)*6));g.attributes.position.needsUpdate=true;g.attributes.uv.needsUpdate=true;
+  // marcador de cada manobra pontuada: um pingo claro com um aro fino, preso no ponto do caminho onde ela aconteceu (quem marca é marcaManobra, chamada por add)
+  if(!C3.mk){const N=16,h=new THREE.BufferGeometry();h.setAttribute('position',new THREE.BufferAttribute(new Float32Array(N*3),3));h.setAttribute('aA',new THREE.BufferAttribute(new Float32Array(N),1));
+    C3.mk=new THREE.Points(h,new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTam:{value:12}},
+      vertexShader:'attribute float aA;uniform float uTam;varying float vA;void main(){vA=aA;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=uTam;}',
+      fragmentShader:'varying float vA;void main(){float r=length(gl_PointCoord*2.-1.);float a=(1.-smoothstep(0.3,0.44,r))+0.6*smoothstep(0.62,0.74,r)*(1.-smoothstep(0.86,1.,r));if(a*vA<0.02)discard;gl_FragColor=vec4(1.,0.97,0.86,a*vA);}'}));
+    C3.mk.frustumCulled=false;C3.mk.renderOrder=-1;C3.S.add(C3.mk)}
+  {const mp=C3.mk.geometry.attributes.position.array,ma=C3.mk.geometry.attributes.aA.array;let m=0;
+    for(const q of W)if(q.m&&m<16){const id=(1-q.l)*VIDA;faceMundo(q.x,Math.min(q.H*0.97,TROUGH-q.y),7,_a);mp[m*3]=_a.x;mp[m*3+1]=_a.y;mp[m*3+2]=_a.z;ma[m]=0.8*sstep(0.25,0.7,id)*(1-sstep(0.62,0.95,1-q.l));m++}
+    C3.mk.geometry.setDrawRange(0,m);C3.mk.visible=m>0&&C3.wkM.visible;C3.mk.geometry.attributes.position.needsUpdate=C3.mk.geometry.attributes.aA.needsUpdate=true;C3.mk.material.uniforms.uTam.value=C3.R.getDrawingBufferSize(_posV).y*0.021}}
+function marcaManobra(){const W=C3.wk;if(!W||!W.length)return;const u=W[W.length-1];if(W.slice(-14).some(q=>q.m))return;u.m=1}
 function mexeMar(){const ox=MIR*camX*GM*XS;for(const m of[C3.marMat,C3.faceMat,C3.cortMat,C3.wkM.material,C3.sprM.material]){m.uniforms.uT.value=t;m.uniforms.uOff.value.set(ox,t*3.2)}
   C3.ceuMat.uniforms.uT.value=t;
   const ex=clamp(4.6/Math.max(0.5,FACE*GM*VY),0.45,2.6);C3.faceMat.uniforms.uEscX.value=C3.cortMat.uniforms.uEscX.value=C3.sprM.material.uniforms.uEscX.value=ex;   // as texturas acompanham o tamanho da onda (em onda pequena a câmera chega perto)
@@ -1471,6 +1555,90 @@ function mexeMar(){const ox=MIR*camX*GM*XS;for(const m of[C3.marMat,C3.faceMat,C
   C3.mar.geometry.attributes.position.needsUpdate=true;C3.mar.geometry.computeVertexNormals()}
 // posição do surfista na tela (pra direção do toque)
 function surfistaNaTela(){return C3.tela||{x:innerWidth/2,y:innerHeight/2}}
+
+// ===== TELA DO PICO: as ondas e a ESPUMA (rodada 5) =====
+// Substitui a pcOndas de pico.js (mesmos argumentos). Cada onda são duas malhas leves: a parede de água (o material da face do jogo) e o ROLO de espuma, só onde ela já quebrou.
+// O rolo é um monte macio: lombadas arredondadas que incham e murcham, luz de cima feita com o relevo do ruído, borda da frente roída e fervendo, e atrás uma renda que vai abrindo.
+// Ele é mais baixo do que a onda era e nunca passa da altura em que o surfista está boiando: quando chega nele, passa por baixo e levanta.
+const ROLO={NX:120,NV:11,
+  // corte do rolo, de trás pra frente: z (em alturas do rolo; negativo = pro mar), y (0 a 1) e quanto é renda (1) ou espuma cheia (0)
+  Z:[-9,-6,-3.6,-1.9,-1.0,-0.35,0.15,0.55,0.85,1.12,1.5],Y:[0.02,0.03,0.06,0.3,0.68,0.95,1,0.84,0.52,0.16,0.02],R:[1,0.85,0.6,0.22,0.05,0,0,0,0,0.12,0.7]};
+function montaRolo(){const N=ROLO.NX*ROLO.NV,g=new THREE.BufferGeometry(),ix=[],uu=new Float32Array(N*2),rr=new Float32Array(N);
+  g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(N*3),3));g.setAttribute('aX',new THREE.BufferAttribute(new Float32Array(N*2),2));
+  for(let j=0;j<ROLO.NV;j++)for(let i=0;i<ROLO.NX;i++){const k=j*ROLO.NX+i;uu[k*2]=i;uu[k*2+1]=j/(ROLO.NV-1);rr[k]=ROLO.R[j];if(j<ROLO.NV-1&&i<ROLO.NX-1)ix.push(k,k+1,k+ROLO.NX,k+1,k+ROLO.NX+1,k+ROLO.NX)}
+  g.setAttribute('uv',new THREE.BufferAttribute(uu,2));g.setAttribute('aR',new THREE.BufferAttribute(rr,1));g.setIndex(ix);
+  if(!C3.roloMat)C3.roloMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{uT:{value:0},uNeb:{value:new THREE.Color('#b9c8d2').convertSRGBToLinear()}},
+    // aX.x: metros ao longo da onda (presos na onda); aX.y: presença da espuma ali (0 na ponta, 1 no meio)
+    vertexShader:'attribute vec2 aX;attribute float aR;varying vec2 vX;varying float vR,vV,vD;void main(){vX=aX;vR=aR;vV=uv.y;vec4 m=modelViewMatrix*vec4(position,1.);vD=-m.z;gl_Position=projectionMatrix*m;}',
+    fragmentShader:`uniform float uT;uniform vec3 uNeb;varying vec2 vX;varying float vR,vV,vD;
+      ${AGUA_GLSL_RUIDO}
+      float f3(vec2 p){return 0.55*rv(p)+0.3*rv(p*2.1+vec2(3.1,7.7))+0.15*rv(p*4.3+vec2(9.2,1.3));}
+      void main(){float v=vV*7.;                                                     // v: metros (mais ou menos) de trás pra frente do rolo
+        vec2 q=vec2(vX.x*0.85,v*1.35-uT*0.9);                                        // a espuma rola: o desenho anda da crista pra frente
+        float n=f3(q),n2=f3(q+vec2(-0.16,-0.3));                                     // n2: o mesmo relevo visto um passo pro lado da luz
+        float grao=rv(vec2(vX.x*5.5,v*5.-uT*1.6));
+        float luz=clamp(0.66+(n-n2)*1.9+0.22*smoothstep(1.,0.5,vV)-0.42*smoothstep(0.66,0.95,vV)*(1.-0.5*n)+0.26*(grao-0.5),0.,1.);
+        vec3 c=mix(vec3(0.34,0.47,0.6),vec3(0.86,0.91,0.95),smoothstep(0.08,0.85,luz));
+        float pr=clamp(vX.y,0.,1.);
+        float cheia=smoothstep(0.,0.34,pr-0.62*(1.-0.7*n-0.3*grao)*(1.-0.6*smoothstep(0.7,1.,pr)));                             // as pontas do rolo se desfazem em tufos, sem corte reto
+        float bq=0.9+0.12*(f3(vec2(vX.x*0.75,uT*0.55))-0.5)*2.+0.05*(grao-0.5);      // borda da frente: línguas que avançam e recuam
+        float fr=1.-smoothstep(bq-0.05,bq+0.03,vV);
+        float rd=rv(vec2(vX.x*1.5+0.7*n,v*2.3)),rd2=rv(vec2(vX.x*3.4,v*4.6+3.)),fio=1.-abs(2.*(0.62*rd+0.38*rd2)-1.)*2.2;
+        float renda=smoothstep(mix(0.05,0.62,vR),mix(0.3,0.86,vR),fio)*(1.-smoothstep(0.75,1.,vR)*step(vV,0.5));
+        float a=cheia*fr*mix(1.,renda*0.62,smoothstep(0.08,0.45,vR));
+        if(a<0.015)discard;
+        c=mix(c,uNeb,smoothstep(50.,300.,vD));gl_FragColor=vec4(c,a);
+        #include <encodings_fragment>
+      }`});
+  const m=new THREE.Mesh(g,C3.roloMat);m.frustumCulled=false;m.visible=false;C3.S.add(m);return m}
+// lombadas do rolo: cumes redondos com vales estreitos (|seno|), em dois tamanhos, cada um no seu ritmo
+function lomba(X){const a=Math.abs(Math.sin(X*0.0125+Math.sin(t*0.35+X*0.003)*0.7)),b=Math.abs(Math.sin(X*0.031-t*0.55));return 0.58+0.3*a+0.16*b}
+// a linha de espuma velha não é reta: ela serpenteia (zRolo, em metros) e vai abrindo falhas (velha: 0 a 1)
+function zRolo(X,id,dd,esc){return esc*sstep(60,800,dd)*(1.25*Math.sin(X*0.0046+id*1.7+t*0.05)+0.65*Math.sin(X*0.0127+id*2.9-t*0.09))}
+function picoOndas(ox,oz,k,pula){if(!PC.malhas)pcMonta();const NX=PCK.NX,NY=PCK.NY,sX=GM*XS,cam=C3.cam,col=PC.col||(PC.col=new THREE.Color()),tg=Math.tan(cam.fov*Math.PI/360)*cam.aspect,cx=cam.position.x+ox;
+  while(PC.malhas.length<PCK.NQ*2)PC.malhas.push(montaRolo());   // as 6 últimas são os rolos (ficam na mesma lista pra pcVis esconder tudo junto)
+  C3.roloMat.uniforms.uT.value=t;let n=0,e=0;for(const m of PC.malhas)m.visible=false;
+  const E=PC.esp.obj.geometry,ep=E.attributes.position.array,et=E.attributes.aTam.array,ea=E.attributes.aA.array,es=E.attributes.aS.array;PC.esp.obj.renderOrder=3;if(C3.mk&&PC.on)C3.mk.visible=false;
+  const S=C3.surf.position,noPico=!pula&&PC.on,uJ=PC.esp.obj.material.uniforms;let sobe=0,esp=0;
+  const poe=(x,y,z,tam,al,sd)=>{if(e>=PCK.NE)return;ep[e*3]=x;ep[e*3+1]=y;ep[e*3+2]=z;et[e]=tam;ea[e]=al;es[e]=sd;e++};
+  // de longe pra perto: assim as bolas e os rolos transparentes de trás são pintados antes
+  const L=MAR.ondas.filter(o=>o!==pula&&o.fase!=='passou'&&k>0.01&&cam.position.z-(pcZ(o)-oz)>=1.5).sort((a,b)=>pcZ(b)-pcZ(a)).slice(0,PCK.NQ).reverse();
+  for(const o of L){const zw=pcZ(o),z0=zw-oz,D=cam.position.z-z0,ro=PC.malhas[PCK.NQ+n],m=PC.malhas[n++],hT=pcAltura(o)*k*(1-sstep(8,18,zw)),g=m.geometry,pa=g.attributes.position.array,ca=g.attributes.color.array,fa=g.attributes.aFoam.array,am=g.attributes.aMar.array,uv=g.attributes.uv.array;m.visible=true;
+    const F=o.face,meia=(D*tg*1.12+5)/sX,cX=PC.x0+cx/sX,Xa=Math.max(o.fimEsq-F*2,cX-meia),Xb=Math.min(o.fimDir+F*2,cX+meia),longe=sstep(12,70,-zw),u=MAR.t-o.t0,quebrou=u>o.tq,esc=clamp(pcAltura(o)/4.6,0.35,1.5);
+    // parede de água. Onde já quebrou ela é só uma lombada baixa (a espuma de cima é do rolo)
+    for(let i=0;i<NX;i++){const X=lerp(Xa,Math.max(Xa+1,Xb),i/(NX-1)),c=pcCrista(o,X),fo=sstep(20,-90,c.d),h=Math.max(0.012,c.h*hT)*(1-0.8*fo),zR=fo>0?fo*zRolo(X,o.id,-c.d,esc):0,arm=c.arm*sstep(0.02,0.2,c.h)*(1-fo),x3=(X-PC.x0)*sX-ox,thr=arm*0.7;
+      perfil(h,thr,1,_o2);const zL=_o2.z;
+      for(let j=0;j<NY;j++){const q=PC_LIN[j],v=q[1],p=j*NX+i,a=p*3;let y,z,f=0,cm=0;
+        if(q[0]==='c'){const w=1-v;y=h*(1-Math.pow(w,1.6));z=zL-h*(2.6+2*longe)*w;f=0.8*arm*sstep(0.5,1,v);cm=w*w}
+        else if(q[0]==='f'){perfil(h,thr,v,_o);y=_o.y;z=_o.z;cm=0.7*Math.pow(1-v,3)}
+        else{y=(pula?0.05:-0.02)-0.012*v;z=v*(0.35+0.65*fo)+0.05*h;cm=v<3?0.9:1}
+        pa[a]=x3;pa[a+1]=y;pa[a+2]=z+z0+zR;corAgua(q[0]==='f'?v:q[0]==='c'?0.55:0.05,0,0,col);col.multiplyScalar(1-0.3*longe-0.1*(q[0]==='f'?1:0)*(1-fo));cm=Math.max(cm,fo*0.55);col.lerp(C3.marCor,cm);   // longe ela é uma LINHA ESCURA que cresce
+        ca[a]=col.r;ca[a+1]=col.g;ca[a+2]=col.b;fa[p]=clamp(f,0,1);am[p]=cm;uv[p*2]=arm;uv[p*2+1]=q[0]==='f'?v*0.999:0.3}
+      // crista penteando: antes de quebrar (e no lip logo à frente da espuma) o topo solta um véu de spray, que mostra de longe onde ela vai abrir
+      if(arm>0.22&&c.d>0&&(i+o.id)%2===0){const r=hash(i*1.3+o.id),pz=(t*0.9+r*5)%1;poe(x3,h*(1+0.02+0.1*pz*arm),z0+zL-h*0.18*pz,hT*(0.05+0.09*arm)*(0.7+0.6*r),0.5*(arm-0.15)*Math.sin(Math.PI*pz),r)}}
+    for(const w of['position','color','aFoam','aMar','uv'])g.attributes[w].needsUpdate=true;g.computeVertexNormals();m.renderOrder=0;
+    if(!quebrou)continue;
+    // rolo de espuma
+    const e0=o.frenteEsq(),d0=o.frenteDir(),Ra=Math.max(Xa,e0-12),Rb=Math.min(Xb,d0+12);if(Rb-Ra<8)continue;
+    const G=ro.geometry,rp=G.attributes.position.array,rx=G.attributes.aX.array,RX=ROLO.NX,idade=(u-o.tq)/TS;ro.visible=true;ro.renderOrder=1+n*0.01;
+    for(let i=0;i<RX;i++){const X=lerp(Ra,Rb,i/(RX-1)),c=pcCrista(o,X),dd=-c.d,ch=sstep(-14,75,dd),novo=1-sstep(40,420,dd),x3=(X-PC.x0)*sX-ox;   // novo: perto da frente da quebra o rolo é alto e cheio; pra trás baixa e abre
+      const velha=sstep(4,13,idade)*(1-novo),fal=0.5+0.5*Math.sin(X*0.0071+o.id*4.1+t*0.06)*Math.sin(X*0.0193-o.id*1.3),zR=z0+zRolo(X,o.id,dd,esc);let H=hT*c.h*lerp(0.8,1.0,novo)*lomba(X)*ch*(1-0.3*sstep(5,14,idade))*(1-0.45*velha*fal);const cau=lerp(0.35,1,sstep(60,900,dd))*lerp(1,1.5,sstep(3,12,idade));
+      const av=0.5+0.5*Math.sin(X*0.021+t*0.8)*Math.sin(X*0.0083-t*0.5),pres=sstep(-12,70,dd)*sstep(0.02,0.1,c.h)*k*(1-sstep(10,18,zw))*(1-0.42*velha*sstep(0.55,0.95,fal));
+      for(let j=0;j<ROLO.NV;j++){const a=(j*RX+i),b=a*3,za=ROLO.Z[j],hz=Math.max(H,0.25*esc);
+        rp[b]=x3+0.1*H*Math.sin(j*1.7+X*0.05);rp[b+1]=Math.max(0.03,H*ROLO.Y[j]+(j>2&&j<9?0.06*H*Math.sin(X*0.11+j*2.1+t*2.2):0));rp[b+2]=zR+hz*za*(za<-1?cau:za>0?0.75+0.55*av:1);
+        rx[a*2]=X*sX;rx[a*2+1]=pres}
+      // nuvens pequenas na crista do rolo: tiram a silhueta de "papel recortado"
+      if(H>0.12){const r=hash(i*2.7+o.id*1.9),b2=Math.sin(t*(1.6+r)+i*2.4),big=novo*sstep(0.15,0.6,ch);
+        if(i%2===0||big>0.3)poe(x3+(r-0.5)*0.5*H,H*(0.72+0.2*r+0.1*b2),zR+H*(0.02+0.35*r),H*(0.4+0.3*r)+0.5*H*big*r,(0.5+0.35*big)*pres,r);
+        if(big>0.25&&dd>0&&dd<200)poe(x3+(r-0.5)*H,H*(0.35+0.8*r+0.2*b2*b2),zR+H*(0.5+0.4*r),H*(0.45+0.35*r),0.8*pres*big,1-r)}}
+    G.attributes.position.needsUpdate=true;G.attributes.aX.needsUpdate=true;
+    // o surfista sentado: o rolo passa por baixo e levanta ele até perto da crista da espuma
+    if(noPico&&zw>-6&&zw<16){const c=pcCrista(o,PC.x0),pe=sstep(-14,75,-c.d),H=hT*c.h*pe*0.8*(1-0.3*sstep(5,14,idade)),r=(0-zw-zRolo(PC.x0,o.id,-c.d,esc))/Math.max(H,0.25*esc);let y=0;for(let j=0;j<ROLO.NV-1;j++){const a=ROLO.Z[j],b=ROLO.Z[j+1];if(r>=a&&r<=b)y=lerp(ROLO.Y[j],ROLO.Y[j+1],(r-a)/(b-a))}
+      sobe=Math.max(sobe,H*y);esp=Math.max(esp,pe)}}
+  if(noPico){PC.sobe=(PC.sobe||0)+(sobe-(PC.sobe||0))*Math.min(1,(C3.dtA||0.016)*5);PC.espB=(PC.espB||0)+(esp-(PC.espB||0))*Math.min(1,(C3.dtA||0.016)*4);S.y+=(PC.sobe-PC.bob)*PC.espB}   // PC.bob é a subida que pico.js já somou, feita pra onda inteira; na espuma vale a altura do rolo
+  E.setDrawRange(0,e);PC.esp.obj.visible=e>0;for(const w of['position','aTam','aA','aS'])E.attributes[w].needsUpdate=true;
+  uJ.uT.value=t;uJ.uEsc.value=C3.R.getDrawingBufferSize(_posV).y/(2*Math.tan(cam.fov*Math.PI/360));
+  if(noPico){cam.updateMatrixWorld();_c.copy(S);_c.y+=0.7;_c.applyMatrix4(cam.matrixWorldInverse);uJ.uJan.value.set(_c.x,_c.y,_c.z,0.92);uJ.uJanR.value=0.9}else uJ.uJan.value.w=0}
 
 let _tPrev=0;
 // ----- retrato 3D do atleta pros cartões do menu: desenha na tela do jogo (escondida atrás do menu) e copia pro quadro
@@ -1528,8 +1696,13 @@ function draw(){
   medeQuali();
   if(!C3.pal)cena3dNovaOnda();
   const now=performance.now(),dt=Math.min(0.05,(now-(_tPrev||now))/1000);_tPrev=now;
+  if(!C3.picoLig&&typeof pcOndas==='function'){C3.picoLig=1;pcOndas=picoOndas}   // rodada 5: quem desenha as ondas da tela do pico é picoOndas (aqui em cima); a pcOndas de pico.js fica de reserva
   if(PC.on&&PC.desenha){montaSurfista();C3.dtA=dt;PC.desenha(dt);posRender(C3.R,C3.S,C3.cam);return}   // tela do pico (pico.js)
-  montaSurfista();montaOnda();C3.dtA=dt;poseSurfista();camera(dt);if(PC.mistura)PC.mistura(dt);particulas(dt);rastroEspuma(dt);mexeMar();
+  // engolido pela espuma na água lisa (rodada 5): a física encerra a vez com ele em pé (P.fim), mas a espuma já passou por cima dele. No DESENHO ele tomba e rola como em qualquer queda na espuma.
+  // Só empresta o estado de queda enquanto desenha; a física e a nota não mudam
+  const eng=P.state==='ride'&&P.fim>0&&P.x<curlX-FACE*0.15&&fimOnda(P.x)>0.5,g0=eng?[P.wt,P.wTipo]:null;C3.engT=eng?(C3.engT||0)+dt:0;
+  if(eng){P.state='wipe';P.wt=C3.engT*TS;P.wTipo='espuma'}
+  try{montaSurfista();montaOnda();C3.dtA=dt;poseSurfista();camera(dt);if(PC.mistura)PC.mistura(dt);particulas(dt);rastroEspuma(dt);mexeMar()}finally{if(eng){P.state='ride';P.wt=g0[0];P.wTipo=g0[1]}}
   posRender(C3.R,C3.S,C3.cam);
   _a.copy(C3.surf.position).project(C3.cam);C3.tela={x:(_a.x+1)/2*innerWidth,y:(1-_a.y)/2*innerHeight};if(PC.anelPos)PC.anelPos();
 }
