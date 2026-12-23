@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Haole Simulator 3D</title>
+<!-- App de tela cheia no celular (Adicionar à Tela de Início) e fora dos buscadores -->
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Haole">
+<meta name="theme-color" content="#0b2a4a">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="icon" type="image/png" href="icone-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="claude:search" content="Haole Simulator 3D: jogo de surf em 3D no navegador com menus de fanzine punk dos anos 90. Você desce uma onda que quebra e forma tubo, faz cavadas, batidas, rasgadas, floaters, tubos e aéreos, e cinco juízes dão notas pelas regras do circuito mundial. Oito pranchas com quilhas, mar que muda com o tempo e modo tempestade com onda perfeita. Mapa-múndi com picos reais, carreira e criação de surfista. Controle por toque, mouse, teclado ou controle de Xbox.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@600;800&family=Permanent+Marker&family=Sedgwick+Ave+Display&family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+/* =====================================================================
+   Haole Simulator: guia de marca aplicado (design/guia-de-marca-resumo.md)
+   Fotocópia = estrutura (menus, texto, HUD) · Mar = mundo · Gritos = emoção
+   ===================================================================== */
+:root{color-scheme:light;
+ --nk:#0D0D0F;--pp:#EDE6D6;--rt:#8C8A84;
+ --fm:#0B2A4A;--az:#0E6BA8;--tq:#19B5B0;--es:#F7F4EC;
+ --vm:#E8261C;--am:#FFD60A;--rs:#FF2E88;--vz:#B8F400;--rx:#5B2A86;
+ --foc:var(--rs);
+ --grao:radial-gradient(rgba(13,13,15,.16) 1px,transparent 1.3px);
+ --grito:'Anton',Impact,'Arial Narrow',sans-serif;
+ --tag:'Permanent Marker','Comic Sans MS',cursive;
+ --pich:'Sedgwick Ave Display','Permanent Marker',cursive;
+ --zine:'Special Elite','Courier New',monospace;
+ --info:'Archivo',system-ui,sans-serif;--vh:1vh}
+@supports (height:1dvh){:root{--vh:1dvh}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--fm);color:var(--nk);font:600 16px/1.4 var(--info);touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block}#c{position:fixed;inset:0;width:100%;height:100%}
+
+/* ----- HUD na água: mínimo, texto pequeno sem caixa */
+#hud{position:fixed;top:0;left:0;right:0;display:flex;align-items:baseline;gap:4px 18px;flex-wrap:wrap;padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));pointer-events:none;
+ font:800 10.5px/1 var(--info);letter-spacing:.14em;text-transform:uppercase;color:var(--es);text-shadow:0 1px 0 rgba(13,13,15,.55),0 0 6px rgba(13,13,15,.35)}
+#hud div{background:none;padding:0;white-space:nowrap;opacity:.92}
+#hud b{font:800 16px/1 var(--info);letter-spacing:.01em;margin-left:5px;color:var(--es);font-variant-numeric:tabular-nums}
+#hud #hSpotW{order:0;opacity:.7}
+#hud #hSpotW b{font-size:11px;letter-spacing:.08em;margin-left:4px}
+#hud div:has(#hW){order:1}
+#hud div:has(#hT){order:2}
+#hud div:has(#hP){order:3;margin-left:auto}
+#hud div:has(#hR){order:4;opacity:.72;max-width:46vw;overflow:hidden;text-overflow:ellipsis}
+#hud div:has(#hR) b{font-size:13px}
+#spd{position:fixed;left:16px;top:32px;width:min(150px,34vw);height:10px;padding-left:30px;pointer-events:none;
+ background:linear-gradient(rgba(247,244,236,.28),rgba(247,244,236,.28)) 30px 50%/calc(100% - 30px) 2px no-repeat}
+#spd::before{content:'vel';position:absolute;left:0;top:1px;font:800 8.5px/1 var(--info);letter-spacing:.16em;text-transform:uppercase;color:var(--es);opacity:.75;text-shadow:0 1px 0 rgba(13,13,15,.55)}
+#spd i{display:block;height:2px;margin-top:4px;width:0;background:var(--es);box-shadow:0 1px 0 rgba(13,13,15,.4)}
+/* aviso de manobra e pontos: pequeno, no canto de cima à direita, embaixo da linha de pontos (pedido do dono: nunca no meio da tela) */
+#pop{position:fixed;right:max(16px,env(safe-area-inset-right));top:34px;max-width:48vw;text-align:right;font:800 clamp(13px,1.7vw,17px)/1.15 var(--info);letter-spacing:.07em;text-transform:uppercase;color:var(--es);text-shadow:0 1px 0 rgba(13,13,15,.75),0 0 5px rgba(13,13,15,.55);pointer-events:none;opacity:0;transition:opacity .22s}
+#pop small{display:block;margin:2px 0 0;font:700 .82em/1.15 var(--info);letter-spacing:.03em;text-transform:none;color:var(--am);text-shadow:0 1px 0 rgba(13,13,15,.85),0 0 4px rgba(13,13,15,.7),0 0 2px rgba(13,13,15,.7)}
+#pop small:empty{display:none}
+#pad{position:fixed;right:14px;bottom:10px;font:800 10px/1 var(--info);letter-spacing:.14em;text-transform:uppercase;color:var(--es);opacity:.6;pointer-events:none;display:none;text-shadow:0 1px 0 rgba(13,13,15,.6)}
+#pad.on{display:block}
+body.inmenu #pad{color:var(--nk);text-shadow:none;opacity:.55}
+body.inmenu #hud,body.inmenu #spd{display:none}
+
+/* ----- cartões (menus) */
+.card{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(11,42,74,.62)}
+.card.on{display:flex}
+/* fundo de menu: papel xerox com grão de pontos, bordas escurecidas de fotocópia */
+#cStart,#cChar,#cHelp{background:
+ radial-gradient(ellipse 120% 95% at 50% 45%,transparent 55%,rgba(13,13,15,.22) 100%),
+ repeating-linear-gradient(176deg,transparent 0 46px,rgba(13,13,15,.035) 46px 48px,transparent 48px 130px),
+ var(--grao) 0 0/6px 6px,var(--pp)}
+/* pichações de fundo */
+#cStart::before,#cStart::after,#cHelp::before,#cChar::before{position:absolute;pointer-events:none;z-index:0;white-space:nowrap}
+#cStart::before{content:'locals only';left:2%;bottom:3%;font:400 clamp(44px,9vw,110px)/1 var(--pich);color:var(--nk);opacity:.07;transform:rotate(-7deg)}
+#cStart::after{content:'mar punk ✶';right:3%;top:4%;font:400 clamp(22px,3vw,34px)/1 var(--tag);color:var(--vm);opacity:.5;transform:rotate(6deg)}
+#cHelp::before{content:'manual do grom';right:2%;bottom:4%;font:400 clamp(36px,7vw,90px)/1 var(--pich);color:var(--nk);opacity:.07;transform:rotate(-5deg)}
+#cChar::before{content:'quem é você?';left:2%;bottom:3%;font:400 clamp(36px,7vw,90px)/1 var(--pich);color:var(--nk);opacity:.07;transform:rotate(-4deg)}
+.box{position:relative;z-index:1;background:var(--es) var(--grao) 0 0/6px 6px;color:var(--nk);border:3px solid var(--nk);border-radius:2px;padding:22px 24px;max-width:460px;width:100%;
+ box-shadow:6px 6px 0 var(--nk);max-height:calc(var(--vh)*92);overflow:visible;transform:rotate(-1deg)}
+/* fita adesiva */
+.box::before{content:'';position:absolute;top:-15px;left:calc(50% - 60px);width:120px;height:28px;background:rgba(237,230,214,.78);border-left:2px dotted rgba(13,13,15,.18);border-right:2px dotted rgba(13,13,15,.18);box-shadow:0 1px 2px rgba(13,13,15,.25);transform:rotate(-3deg);pointer-events:none}
+.box h1,.box h2{font:400 34px/1 var(--grito);text-transform:uppercase;letter-spacing:.01em;margin:0 0 8px;color:var(--nk)}
+.box h2{display:inline-block;padding:2px 10px 4px;margin-left:-4px;background:linear-gradient(transparent 52%,var(--am) 52% 92%,transparent 92%)}
+.box p{margin:6px 0}
+.box ul{margin:8px 0;padding-left:20px}
+.box li{margin:4px 0}
+.box li::marker{content:'✶ ';color:var(--vm)}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:6px 0;border-bottom:2px dashed rgba(13,13,15,.35)}
+.row span{font-weight:600}
+.row b{font:400 22px/1 var(--grito);letter-spacing:.02em;white-space:nowrap}
+.notes{display:flex;gap:8px;margin:12px 0}
+.notes span{flex:1;text-align:center;background:var(--nk);color:var(--pp);border-radius:0;padding:6px 0 8px;font:400 26px/1 var(--grito);transform:rotate(-1deg)}
+.notes span:nth-child(2){transform:rotate(1.2deg)}
+.notes span small{display:block;margin-bottom:4px;font:400 12px/1 var(--zine);color:var(--pp);opacity:.8;letter-spacing:.04em}
+.big{font:400 72px/1 var(--grito);color:var(--nk);text-align:center;letter-spacing:.02em;margin:4px auto 0;width:max-content;padding:0 16px;
+ background:linear-gradient(-3deg,transparent 18%,var(--am) 18% 78%,transparent 78%)}
+.muted{color:#55534e;font-size:14px}
+#wWhy{font:400 15px/1.3 var(--zine);color:var(--nk)}
+
+/* ----- botões */
+button{font:800 17px/1.1 var(--info);text-transform:uppercase;letter-spacing:.04em;background:var(--es);color:var(--nk);border:3px solid var(--nk);border-radius:2px;min-height:48px;padding:10px 20px;margin-top:12px;width:100%;cursor:pointer;
+ box-shadow:4px 4px 0 var(--nk);transition:transform .08s,box-shadow .08s,background-color .08s,outline-color .08s;outline:4px solid transparent;outline-offset:3px;-webkit-tap-highlight-color:transparent}
+button.main{background:var(--am)}
+button.alt{background:var(--es);font-size:15px}
+button:active{transform:translate(3px,3px)!important;box-shadow:1px 1px 0 var(--nk)}
+/* destaque do botão selecionado (controle, teclado ou mouse): rosa lycra, bem óbvio */
+@media (hover:hover){button:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--nk)}}
+button:focus{outline:4px solid var(--foc);outline-offset:3px;background:var(--foc);color:var(--nk);transform:rotate(-1.2deg) scale(1.035);position:relative;z-index:2}
+button:focus-visible{outline:4px solid var(--foc)}
+button.main:focus,button.alt:focus{background:var(--foc)}
+button:focus::after{content:'◀';position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:14px}
+.opt:focus::after,.pin:focus::after,#mapTop button:focus::after{content:none}
+body:not(.haspad) .box button .xb{display:none}
+.xb{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 6px;border-radius:13px;background:#1b1b24;color:#fff;font:800 13px/1 var(--info);letter-spacing:0;text-transform:none;vertical-align:middle;margin:0 2px}
+.xb.a{background:#3fae3f}.xb.b{background:#d8423a}.xb.x{background:#2f6fd6}.xb.y{background:#e0a812;color:#1b1b24}.xb.sh{border-radius:5px}
+.box button .xb,#cMapa button .xb{margin-right:9px;box-shadow:0 0 0 2px var(--nk)}
+
+/* ----- menu principal: capa de fanzine */
+.box.menu{max-width:940px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:26px;align-items:center;background:none;border:0;box-shadow:none;padding:8px;transform:none}
+.box.menu::before{content:none}
+.mLeft{display:flex;flex-direction:column}
+.logo{display:block;margin:0 0 4px;width:100%;max-width:460px;line-height:0}
+.logo svg{width:100%;height:auto;overflow:visible}
+.menu .sub{font:400 15px/1.35 var(--zine);margin:6px 0 4px;max-width:420px}
+.mHome{font:800 14px/1.3 var(--info);margin:2px 0 4px;display:inline-block;align-self:flex-start}
+.mHome:not(:empty){background:var(--nk);color:var(--pp);padding:4px 10px;transform:rotate(-1deg)}
+.mBtns{display:flex;flex-direction:column;max-width:420px}
+.mBtns button{margin-top:12px}
+#best{font:400 14px var(--zine);color:var(--nk);margin-top:10px}
+#best:empty{display:none}
+.mRight{position:relative;background:linear-gradient(var(--es) 0 56%,var(--tq) 56%,var(--az));border:3px solid var(--nk);display:flex;flex-direction:column;padding:10px 10px 0;min-height:330px;box-shadow:6px 6px 0 var(--nk);transform:rotate(2deg)}
+.mRight::before{content:'';position:absolute;inset:0;background:var(--grao) 0 0/6px 6px;pointer-events:none;opacity:.6}
+.mRight::after{content:'';position:absolute;top:-14px;right:22px;width:96px;height:26px;background:rgba(237,230,214,.8);border-left:2px dotted rgba(13,13,15,.2);border-right:2px dotted rgba(13,13,15,.2);box-shadow:0 1px 2px rgba(13,13,15,.25);transform:rotate(8deg)}
+.mRight canvas{position:relative;width:100%;flex:1;height:280px;min-height:0}
+.mName{position:relative;margin:0 -13px -3px;padding:7px 12px 8px;text-align:center;background:var(--nk);color:var(--pp);font:400 13.5px/1.25 var(--zine);letter-spacing:.02em}
+.mTag{position:absolute;left:-18px;top:14px;z-index:2;font:400 22px/1 var(--tag);color:var(--nk);background:var(--es);border:2px solid var(--nk);padding:4px 10px 3px;transform:rotate(-8deg);box-shadow:3px 3px 0 var(--nk)}
+@media(max-width:700px){
+ .box.menu{grid-template-columns:1fr;gap:14px;padding:0}
+ .mLeft{display:contents}
+ .logo{order:1;max-width:340px;margin:0 auto}
+ .menu .sub{order:2;text-align:center;margin:0 auto}
+ #cStart{overflow:auto;align-items:flex-start}
+ .mRight{order:3;height:230px;min-height:0;margin:6px 10px 4px}.mRight canvas{height:auto;flex:1}
+ .mHome{order:4;align-self:center}
+ .mBtns{order:5;max-width:none;width:100%}
+ #best,#rot{order:6;text-align:center}
+ .mTag{font-size:18px}
+}
+
+/* ----- criação do surfista (layout e comportamento intactos; só moldura, cores e fontes) */
+.box.wide{max-width:980px;padding:18px 20px;transform:none}
+.chHead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.chHead .muted{font-size:13px}
+.chGrid{display:grid;grid-template-columns:minmax(0,0.85fr) minmax(0,1.4fr);gap:16px;margin-top:8px}
+.chPrev{position:relative;background:linear-gradient(var(--es) 0 55%,var(--tq) 55%,var(--az));border:3px solid var(--nk);border-radius:0;display:flex;flex-direction:column;padding:10px;min-height:300px}
+.chPrev canvas{flex:1 1 0px;width:100%;min-height:280px}   /* base 0 + mínimo fixo: o quadro não cresce sozinho a cada foto do retrato */
+.chPrev button{margin-top:8px}
+.chSide{display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs .opt{flex:1;min-width:84px;font:800 13px/1 var(--info);text-transform:uppercase;letter-spacing:.06em}
+#chPanel{overflow:auto;max-height:calc(var(--vh)*52);padding:6px 8px 8px 10px;overscroll-behavior:contain;touch-action:pan-y}
+#chPanel h3{font:800 12px/1.2 var(--info);text-transform:uppercase;letter-spacing:.12em;margin:14px 0 7px;color:var(--nk)}
+#chPanel h3 .cur{font:400 13px var(--zine);text-transform:none;letter-spacing:0;color:#55534e}
+.opts{display:flex;flex-wrap:wrap;gap:7px}
+.opt{width:auto;margin:0;min-height:40px;padding:6px 12px;font:800 14px var(--info);text-transform:none;letter-spacing:0;background:var(--pp);color:var(--nk);border:2px solid var(--nk);box-shadow:2px 2px 0 var(--nk);border-radius:2px}
+.opt[aria-pressed=true]{background:var(--nk);color:var(--pp);box-shadow:2px 2px 0 var(--rt)}
+.sw .opt,.paint .opt{width:44px;height:44px;padding:0;border:3px solid var(--es);box-shadow:0 0 0 2px var(--nk)}
+.paint .opt{width:64px}
+.sw .opt[aria-pressed=true],.paint .opt[aria-pressed=true]{box-shadow:0 0 0 3px var(--nk),0 0 0 6px var(--am)}
+.board .opt{flex:1;min-width:150px;text-align:left;display:flex;flex-direction:column;gap:3px;padding:10px 12px}
+.board .opt b{font:400 19px/1.05 var(--grito);text-transform:uppercase;letter-spacing:.02em}
+.board .opt small{font-weight:600;font-size:13px;opacity:.85}
+.st{display:flex;align-items:center;gap:6px;font-size:12px}
+.st span{width:72px}.st i{display:block;height:7px;border-radius:0;background:var(--vm)}
+.opt[aria-pressed=true] .st i{background:var(--am)}
+.opt:focus{outline:4px solid var(--foc);outline-offset:2px;background:var(--foc);color:var(--nk);transform:scale(1.04)}
+.opt[aria-pressed=true]:focus{background:var(--foc);color:var(--nk)}
+.opt:focus-visible{outline:4px solid var(--foc)}
+@media (hover:hover){.opt:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--nk)}.sw .opt:hover,.paint .opt:hover{transform:scale(1.08);box-shadow:0 0 0 2px var(--nk)}}
+.sw .opt:focus,.paint .opt:focus{outline:4px solid var(--foc);outline-offset:3px;transform:scale(1.15)}
+@media(max-width:700px){.chGrid{grid-template-columns:1fr}.chPrev{min-height:220px}.chPrev canvas{min-height:200px}#chPanel{max-height:none}}
+
+/* ----- resultado da onda / bateria */
+#cWave .box,#cHeat .box{max-width:470px}
+#cWave .box{max-height:calc(var(--vh)*100 - 32px);overflow-y:auto}#wList{max-height:calc(var(--vh)*32);overflow-y:auto;padding-right:6px;overscroll-behavior:contain;touch-action:pan-y}
+#wCrit:empty{display:none}
+#cHeat h2{font-size:30px}
+#cHeat .row:has(#hRiv) span{font:400 19px/1.1 var(--pich)}
+#cHeat .row:has(#hYou){border-bottom:3px solid var(--nk)}
+#hRivW{font-size:12.5px;padding-top:2px}
+#hRivW b{font:400 13px var(--zine);letter-spacing:0}
+#cHeat #hRivW b{font-size:13px}
+#hBest{font:400 14px var(--zine);color:var(--nk)}
+.hCar{font:400 14.5px/1.35 var(--zine);color:var(--nk);margin:10px 0 0}
+.hCar.on{position:relative;background:var(--am);border:2px solid var(--nk);padding:10px 12px 9px;box-shadow:3px 3px 0 var(--nk);transform:rotate(1deg);margin-top:16px}
+.hCar.on::before{content:'patrocínio!';position:absolute;right:8px;top:-15px;font:400 17px/1 var(--tag);color:var(--nk);background:var(--es);border:2px solid var(--nk);padding:2px 8px;transform:rotate(-5deg)}
+.hCar:empty{display:none}
+#cHelp .box{max-width:560px}
+#cHelp .muted{font-size:13.5px;line-height:1.45;border-top:2px dashed rgba(13,13,15,.35);padding-top:8px}
+
+/* ----- mapa dos picos (mapa.js) */
+#cMapa{padding:0;background:var(--fm)}
+#cMapa.on{display:block}
+#mapCard{position:absolute;inset:0;overflow:hidden;background:radial-gradient(rgba(247,244,236,.07) 1px,transparent 1.3px) 0 0/6px 6px,radial-gradient(ellipse 80% 70% at 50% 50%,#0f3a63,var(--fm) 75%);color:var(--es)}
+#mapVp{position:absolute;inset:0;touch-action:none;cursor:grab}
+#mapVp:active{cursor:grabbing}
+#mapSvg,#mapLines{position:absolute;inset:0;width:100%;height:100%;display:block}
+#mapLines{pointer-events:none}
+#mapLines circle{fill:var(--nk);stroke:var(--es);stroke-width:1.6}
+#mapLines circle.off{opacity:.35}
+#mapLines line{stroke:var(--es);stroke-width:1.6;stroke-dasharray:3 2;opacity:.85}
+.mSph{fill:url(#mSea)}.mSphD{fill:url(#mDots)}
+.mGrat{fill:none;stroke:rgba(247,244,236,.09);stroke-width:1;vector-effect:non-scaling-stroke}
+.mTrop{fill:none;stroke:rgba(247,244,236,.18);stroke-width:1;stroke-dasharray:2 6;vector-effect:non-scaling-stroke}
+.mEq{fill:none;stroke:rgba(255,214,10,.5);stroke-width:1.4;stroke-dasharray:8 6;vector-effect:non-scaling-stroke}
+.mLandSh{fill:var(--nk);opacity:.9}
+.mLand{fill:url(#mLand);stroke:var(--nk);stroke-width:1.4;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.mBor{fill:none;stroke:rgba(13,13,15,.32);stroke-width:.9;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
+.mSphO{fill:none;stroke:var(--nk);stroke-width:3;vector-effect:non-scaling-stroke}
+.mOcean{font-family:'Special Elite',monospace;font-size:58px;letter-spacing:12px;fill:rgba(247,244,236,.22);text-anchor:middle}
+#mapPins{position:absolute;inset:0;pointer-events:none;--r:30px}
+#cMapa .pin{pointer-events:auto;position:absolute;left:0;top:0;width:var(--r);height:var(--r);min-height:0;margin:0;padding:0;border-radius:50%;border:3px solid var(--nk);box-shadow:2px 2px 0 var(--nk),0 0 0 2px var(--es);transform:translate(var(--x),var(--y));display:flex;align-items:center;justify-content:center;font:400 15px/1 var(--grito);letter-spacing:0;text-transform:none;color:var(--nk);background:var(--tq);outline:4px solid transparent;outline-offset:3px;z-index:1;transition:transform .12s,outline-color .12s}
+#cMapa .pin:hover,#cMapa .pin:focus,#cMapa .pin.sel{position:absolute;transform:translate(var(--x),var(--y)) scale(1.3);z-index:4}
+#cMapa .pin:hover,#cMapa .pin:focus{background:var(--tq)}
+#cMapa .pin:focus,#cMapa .pin.sel:hover{outline:4px solid var(--foc);z-index:5}
+#cMapa .pin.sel{box-shadow:0 0 0 3px var(--es),0 0 0 7px var(--foc),2px 2px 0 var(--nk)}
+#cMapa .pin:active{transform:translate(var(--x),var(--y)) scale(1.15)!important}
+#cMapa .pin:disabled{cursor:default}
+#cMapa .pin:not(:disabled)::after{content:'';position:absolute;inset:-9px;border-radius:50%;transform:none}   /* dedo: a área de toque passa do desenho do pino */
+.pinIco{display:flex;align-items:center;justify-content:center;width:62%;height:62%;pointer-events:none}
+.pinIco svg{width:100%;height:100%}
+.pinLock{display:none;position:absolute;right:-7px;top:-7px;width:16px;height:16px;padding:2px;border-radius:50%;background:var(--nk);color:var(--am);pointer-events:none}
+.pinLock svg{width:100%;height:100%;display:block}
+#cMapa .pin.st-ct .pinLock{display:block}
+#cMapa .pin.st-casa,#cMapa .pin.st-casa:hover,#cMapa .pin.st-casa:focus{background:var(--am);color:var(--nk)}
+#cMapa .pin.st-livre,#cMapa .pin.st-livre:hover,#cMapa .pin.st-livre:focus{background:var(--tq)}
+#cMapa .pin.st-trancado,#cMapa .pin.st-trancado:hover,#cMapa .pin.st-trancado:focus{background:var(--rt);color:var(--nk);border-color:var(--nk)}
+#cMapa .pin.st-ct,#cMapa .pin.st-ct:hover,#cMapa .pin.st-ct:focus{background:var(--vm);color:var(--es);font-size:16px}
+#cMapa .pin.st-livre.ct,#cMapa .pin.st-livre.ct:hover,#cMapa .pin.st-livre.ct:focus{background:var(--vm);color:var(--es)}
+#cMapa .pin.st-opcao,#cMapa .pin.st-opcao:hover,#cMapa .pin.st-opcao:focus{background:var(--am);color:var(--nk)}
+#cMapa .pin.st-off{background:var(--rt);color:var(--nk);opacity:.45;transform:translate(var(--x),var(--y)) scale(.7)}
+.pinLbl{display:none;position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%) rotate(-2deg);white-space:nowrap;background:var(--es);color:var(--nk);font:400 15px/1.1 var(--grito);text-transform:uppercase;letter-spacing:.03em;padding:4px 9px 5px;border:2px solid var(--nk);border-radius:0;box-shadow:3px 3px 0 var(--nk);pointer-events:none}
+.pin.flip .pinLbl{left:auto;right:calc(100% + 8px);transform:translateY(-50%) rotate(2deg)}
+.pin:hover .pinLbl,.pin:focus .pinLbl,.pin.sel .pinLbl,.pin.st-casa .pinLbl{display:block}
+.pin.st-casa .pinLbl{background:var(--am)}
+.pin.nolbl:not(:hover):not(:focus) .pinLbl{display:none}
+#mapTop{position:absolute;left:10px;right:10px;top:10px;display:flex;align-items:flex-start;gap:12px;pointer-events:none;z-index:6}
+#mapTop>*{pointer-events:auto}
+#mapTop button{width:auto;margin:0;min-height:42px;padding:6px 14px;font-size:15px}
+#mapTop .sp{flex:1;pointer-events:none}
+#mapTop .zm{display:flex;gap:8px}
+#mapTop .zm button{width:44px;padding:0;font:800 24px/1 var(--info)}
+#bMapTroca{font:800 12px/1.1 var(--info)!important;max-width:190px}
+.mapTit{background:var(--es) var(--grao) 0 0/6px 6px;border:3px solid var(--nk);padding:5px 14px 7px;transform:rotate(-1.5deg);box-shadow:5px 5px 0 var(--nk);max-width:min(560px,52vw);pointer-events:none}
+.mapTit h2{font:400 28px/1.05 var(--grito);text-transform:uppercase;letter-spacing:.01em;margin:0;color:var(--nk)}
+.mapTit p{margin:3px 0 0;font:400 13px/1.25 var(--zine);color:var(--nk)}
+.mapTit p:empty{display:none}
+.modoCasa .mapTit{background-color:var(--am);transform:rotate(-2.5deg)}
+.modoCasa .mapTit h2{font-size:34px}
+#mapLeg{position:absolute;left:12px;bottom:10px;background:var(--es);color:var(--nk);border:2px solid var(--nk);border-radius:0;padding:6px 10px;font:800 11.5px var(--info);display:flex;gap:4px 12px;flex-wrap:wrap;pointer-events:none;max-width:calc(100% - var(--pw,0px) - 30px);transform:rotate(.6deg);box-shadow:3px 3px 0 var(--nk)}
+#mapLeg span{display:flex;align-items:center;gap:5px}
+#mapLeg span.pd{font:400 11.5px var(--zine)}
+#mapLeg i{display:inline-block;width:13px;height:13px;border-radius:50%;border:2px solid var(--nk)}
+#mapLeg .c{background:var(--am)}#mapLeg .l{background:var(--tq)}#mapLeg .t{background:var(--rt)}#mapLeg .w{background:var(--vm)}
+.modoCasa #mapLeg .nc,#mapCard:not(.modoCasa) #mapLeg .mc{display:none}
+#mapPanel{position:absolute;right:12px;top:var(--top,70px);bottom:14px;width:min(350px,40vw);background:var(--es) var(--grao) 0 0/6px 6px;color:var(--nk);border:3px solid var(--nk);border-radius:2px;box-shadow:6px 6px 0 var(--nk);display:none;flex-direction:column;overflow:hidden;z-index:7}
+#mapPanel.on{display:flex}
+#mapInfo{flex:1;overflow:auto;padding:14px 16px 6px;overscroll-behavior:contain}
+#mapInfo h2{font:400 32px/1 var(--grito);text-transform:uppercase;letter-spacing:.01em;color:var(--nk);margin:10px 0 3px}
+.mpLocal{margin:0 0 8px;font:400 13.5px/1.3 var(--zine);color:#45433f}
+.mpTag{display:inline-flex;align-items:center;gap:8px;font:800 11.5px/1 var(--info);text-transform:uppercase;letter-spacing:.08em;padding:5px 10px;border:2px solid var(--nk);border-radius:0;background:var(--tq);color:var(--nk);transform:rotate(-2deg)}
+.mpTag.st-casa,.mpTag.st-opcao{background:var(--am);color:var(--nk)}.mpTag.st-trancado{background:var(--rt);color:var(--nk)}.mpTag.st-ct{background:var(--nk);color:var(--pp)}
+.mpCt{background:var(--vm);color:var(--es);padding:2px 6px}
+.mpChips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 8px}
+.mpChips span{background:var(--nk);color:var(--pp);border-radius:0;padding:3px 9px;font-weight:800;font-size:12px}
+.mpGrid{border-top:2px dashed rgba(13,13,15,.35)}
+.mpRow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 0;border-bottom:2px dashed rgba(13,13,15,.35);font-weight:600;font-size:14px}
+.mpRow b{font:800 14px var(--info);text-align:right}
+.mpBar{display:inline-flex;gap:3px}
+.mpBar i{display:block;width:18px;height:10px;border-radius:0;background:transparent;border:1.5px solid var(--nk);transform:skewX(-12deg)}
+.mpBar i.on{background:var(--az)}
+.mpWsl{margin:10px 0 4px;background:var(--nk);color:var(--pp);border-radius:0;padding:8px 12px;display:flex;flex-direction:column;font-size:13px;box-shadow:3px 3px 0 var(--vm);transform:rotate(-.6deg)}
+.mpWsl b{font:400 17px/1.1 var(--grito);text-transform:uppercase;letter-spacing:.03em;color:var(--pp)}
+.mpDesc{font-size:14.5px;margin:10px 0 6px}
+.mpDica{font-size:14px;background:rgba(255,214,10,.45);border-left:5px solid var(--nk);padding:6px 10px;margin:6px 0}
+.mpDica b{color:var(--nk)}
+.mpFoot{padding:6px 14px 12px;border-top:2px dashed rgba(13,13,15,.35);background:var(--es)}
+#mapNota{margin:4px 0 0;font:400 13px/1.3 var(--zine);color:#45433f}
+#mapNota:empty{display:none}
+#bPicoAcao{margin-top:8px}
+#bPicoAcao:focus{transform:none;outline-offset:2px}
+#bPicoAcao:disabled .xb{display:none}
+#bPicoAcao:disabled{background:var(--rt);color:var(--nk);box-shadow:3px 3px 0 var(--nk);cursor:not-allowed;transform:none;outline-color:transparent}
+#bPicoAcao:disabled::after{content:none}
+body:not(.haspad) #cMapa .xb,body:not(.haspad) #mapLeg .pd{display:none}
+#mapToast{position:absolute;left:calc((100% - var(--pw,0px))/2);top:auto;bottom:16%;transform:translate(-50%,0) rotate(-3deg) scale(.7);opacity:0;pointer-events:none;background:var(--am);color:var(--nk);padding:12px 24px 14px;border:3px solid var(--nk);border-radius:0;box-shadow:6px 6px 0 var(--nk);transition:opacity .25s,transform .25s;text-align:center;z-index:8;max-width:80vw}
+#mapToast.on{opacity:1;transform:translate(-50%,0) rotate(-3deg) scale(1)}
+#mapToast b{display:block;font:400 30px/1.05 var(--grito);text-transform:uppercase;color:var(--nk)}
+#mapToast span{font:400 15px var(--zine)}
+@media (max-height:520px),(max-width:700px){
+ #mapTop{top:6px;left:6px;right:6px;gap:8px}
+ #mapTop button{min-height:40px;padding:4px 10px;font-size:13px}
+ #mapTop .zm button{width:40px;font-size:20px}
+ .mapTit{padding:3px 10px 4px;box-shadow:3px 3px 0 var(--nk)}
+ .mapTit h2{font-size:20px}.modoCasa .mapTit h2{font-size:22px}
+ .mapTit p{font-size:11px}
+ #bMapTroca{font-size:10.5px!important;max-width:120px}
+ #mapPanel{width:min(310px,42vw);right:8px;bottom:8px;box-shadow:4px 4px 0 var(--nk)}
+ #mapInfo{padding:8px 12px 4px}
+ #mapInfo h2{font-size:24px;margin-top:6px}
+ .mpLocal{font-size:12px;margin-bottom:4px}
+ .mpChips span{font-size:11px;padding:2px 7px}
+ .mpRow{font-size:12.5px;padding:3px 0}.mpRow b{font-size:12.5px}
+ .mpBar i{width:13px;height:8px}
+ .mpDesc,.mpDica{font-size:12.5px}
+ .mpFoot{padding:4px 10px 8px}
+ #bPicoAcao{min-height:42px;font-size:15px;padding:6px 12px}
+ #mapNota{font-size:11.5px}
+ #mapLeg{font-size:10px;padding:4px 8px;bottom:6px;left:6px}
+ #mapCard:not(.modoCasa) #mapLeg{display:none}
+ #mapToast b{font-size:22px}
+}
+
+/* ----- telas baixas (celular deitado) e estreitas */
+@media (max-height:560px),(max-width:700px){
+ .box{overflow:auto;max-height:calc(var(--vh)*94)}
+ .box::before{content:none}
+ .box.menu{overflow:visible}
+}
+@media (max-height:520px){
+ .card{padding:10px}
+ .box{padding:14px 18px;transform:none}
+ .box h2{font-size:26px}
+ .box.menu{gap:20px;max-height:none}
+ .logo{max-width:270px}
+ .menu .sub{font-size:12.5px;margin:0}
+ .mBtns button{margin-top:8px;min-height:44px;padding:6px 16px}
+ .mRight{height:calc(var(--vh)*100 - 56px);min-height:0}.mRight canvas{height:auto;flex:1}
+ .mTag{font-size:17px;top:8px}
+ #best{margin-top:6px;font-size:12px}
+ .notes{margin:8px 0}.big{font-size:52px}
+ button{margin-top:9px;min-height:44px;padding:7px 16px}
+ #cStart::after{display:none}
+ /* resultado em duas colunas pra caber no celular deitado */
+ #cWave .box{max-width:740px;max-height:calc(var(--vh)*100 - 20px);display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-rows:auto auto auto 1fr auto;column-gap:22px;align-items:start}
+ #wTitle{grid-column:1;grid-row:1;justify-self:start}#wWhy{grid-column:1;grid-row:2}#wList{grid-column:1;grid-row:3/6;max-height:calc(var(--vh)*100 - 144px)}
+ #wNotes{grid-column:2;grid-row:1/span 2;margin-top:4px}#wNote{grid-column:2;grid-row:3;align-self:start}
+ #wCrit{grid-column:2;grid-row:4;align-self:center}#wCrit .crit{margin:6px 0 0;padding-top:5px;gap:2px}
+ #bNext{grid-column:2;grid-row:5;margin-top:8px}
+ #cWave .row{padding:3px 0}#cWave .row b{font-size:19px}
+ #cWave .notes{margin:4px 0 6px}#cWave .big{font-size:46px}#wCrit .crit span{font-size:12px}#wCrit .crit b{font-size:15px;line-height:1.15}
+ #cHeat .box{max-width:760px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);column-gap:22px;align-items:start}
+ #cHeat .row{padding:4px 0}#cHeat .row b{font-size:19px}
+ #cHeat #hRivW b{font-size:12px}
+ #hBest{margin-top:0}
+ .hCar.on{margin-top:16px}
+}
+@media (max-width:560px){
+ #hud{gap:6px 14px}
+ #hud div:has(#hP){margin-left:0}
+ #spd{top:auto;bottom:14px}
+}
+/* Como jogar em duas colunas (tela com 560 px de largura ou mais): explicação rolando à esquerda, botões sempre à vista à direita */
+@media (min-width:560px){
+ #cHelp .box{max-width:960px;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:22px;height:min(calc(var(--vh)*92),600px);max-height:none;overflow:hidden}
+ #cHelp h2{grid-area:1/1/2/3;justify-self:start}
+ #cHelp .hTxt{grid-area:2/1;min-height:0;height:100%;overflow-y:auto;padding-right:10px;overscroll-behavior:contain;touch-action:pan-y}
+ #cHelp .hTxt ul{margin-top:0}
+ #cHelp .hBts{grid-area:2/2;min-height:0;height:100%;overflow-y:auto;display:flex;flex-direction:column;padding:0 8px 8px 0;overscroll-behavior:contain;touch-action:pan-y}
+ #cHelp .hBts button{flex:none}
+ #cHelp .hBts button:first-child{margin-top:auto}   /* botões encostados embaixo; se não couberem, a coluna rola desde o primeiro */
+}
+@media (max-height:520px) and (min-width:560px){
+ #cHelp .box{max-width:800px;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);column-gap:16px;height:calc(var(--vh)*100 - 20px)}
+ #cHelp h2{margin-bottom:4px}
+ #cHelp .hTxt{font-size:14.5px}
+ #cHelp .hBts{padding:0 6px 6px 0}
+ #cHelp .hBts button{margin-top:7px;min-height:42px;font-size:12.5px;padding:5px 10px;letter-spacing:.02em}
+ #cHelp .hBts button:focus::after{content:none}
+ /* Personalizar: título e "Salvar" na linha de cima; embaixo o retrato e as opções, que rolam sozinhas */
+ #cChar .box.wide{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);gap:6px 12px;height:calc(var(--vh)*100 - 20px);max-height:none;overflow:hidden;padding:10px 14px}
+ #cChar .chHead{grid-area:1/1;align-items:center}#cChar .chHead h2{margin:0}
+ #cChar #bDone{grid-area:1/2;width:auto;margin:0 4px 4px 0;min-height:40px;padding:6px 16px;font-size:14px}
+ #cChar .chGrid{grid-area:2/1/3/3;min-height:0;margin-top:0;grid-template-columns:minmax(0,.62fr) minmax(0,1.4fr);gap:12px}
+ #cChar .chPrev{min-height:0;padding:6px}#cChar .chPrev canvas{min-height:0}
+ #cChar .chPrev button{margin-top:6px;min-height:40px;padding:5px 10px;font-size:14px}
+ #cChar .chSide{min-height:0}
+ #cChar .tabs{flex-wrap:nowrap;gap:5px}#cChar .tabs .opt{min-width:0;padding:6px 4px;font-size:12px;letter-spacing:.03em}
+ #cChar #chPanel{flex:1;min-height:0;max-height:none}
+ #chPanel h3{margin:10px 0 6px}
+}
+#rot{display:none}
+@media (orientation:portrait) and (max-width:700px){#rot{display:block}}
+
+/* ----- carreira (carreira.js): objetivo atual, eventos no mapa, telas Carreira e aviso */
+.mObj{position:relative;max-width:420px;margin:8px 0 2px;padding:8px 12px 9px;background:var(--es) var(--grao) 0 0/6px 6px;border:3px solid var(--nk);box-shadow:4px 4px 0 var(--nk);transform:rotate(-.8deg);display:flex;flex-direction:column;gap:2px}
+.moTop{display:flex;align-items:center;gap:8px;font:800 11.5px/1 var(--info);letter-spacing:.06em;text-transform:uppercase}
+.moEra{background:var(--nk);color:var(--pp);padding:3px 8px 4px;transform:rotate(-2deg)}
+.moK{font:800 10px/1 var(--info);letter-spacing:.16em;text-transform:uppercase;margin-top:5px;color:#45433f}
+.moTit{font:400 21px/1.05 var(--grito);text-transform:uppercase;letter-spacing:.01em;background:linear-gradient(transparent 55%,var(--am) 55% 92%,transparent 92%);align-self:flex-start;padding-right:4px}
+.moDet{font:400 13px/1.3 var(--zine)}
+.moFala{margin:4px 0 0!important;font:400 14px/1.25 var(--tag)}
+.moFala b{font:800 10.5px/1 var(--info);letter-spacing:.08em;text-transform:uppercase;margin-right:2px}
+#mapObj{margin:4px 0 0;font:800 12.5px/1.25 var(--info);color:var(--nk)}
+#mapObj b{background:var(--am);padding:0 4px;text-transform:uppercase;letter-spacing:.02em}
+#mapObj span{font:400 12.5px var(--zine)}
+.pinEvt{display:none;position:absolute;left:50%;bottom:calc(100% + 7px);transform:translateX(-50%) rotate(-3deg);white-space:nowrap;background:var(--am);color:var(--nk);border:2px solid var(--nk);box-shadow:2px 2px 0 var(--nk);padding:2px 7px 3px;font:400 13px/1 var(--grito);text-transform:uppercase;letter-spacing:.03em;pointer-events:none}
+#cMapa .pin.alvo .pinEvt{display:block}
+#cMapa .pin.alvo{animation:pinAlvo 1.3s ease-in-out infinite}
+@keyframes pinAlvo{0%,100%{box-shadow:2px 2px 0 var(--nk),0 0 0 2px var(--es),0 0 0 5px var(--am)}50%{box-shadow:2px 2px 0 var(--nk),0 0 0 2px var(--es),0 0 0 11px rgba(255,214,10,.15)}}
+#cMapa .pin.alvo.sel,#cMapa .pin.alvo:focus{animation:none}
+#cMapa .pin.evt{box-shadow:2px 2px 0 var(--nk),0 0 0 2px var(--es),0 0 0 4px var(--am)}
+#mapLeg .e{background:var(--tq);box-shadow:0 0 0 2px var(--am)}
+.mpEvt{margin:8px 0 6px;padding:7px 10px 8px;border:2px solid var(--nk);background:var(--es);box-shadow:3px 3px 0 var(--nk);display:flex;flex-direction:column;gap:3px}
+.mpEvt.agora{background:var(--am)}
+.mpEvt.feito{opacity:.75}
+.mpEvtK{font:800 10.5px/1 var(--info);letter-spacing:.12em;text-transform:uppercase}
+.mpEvt b{font:400 18px/1.05 var(--grito);text-transform:uppercase;letter-spacing:.01em}
+.mpEvtR{display:flex;flex-wrap:wrap;gap:4px}
+.mpEvtR i,.hcProg i,.carProg i{font:800 11px/1 var(--info);font-style:normal;text-transform:uppercase;letter-spacing:.04em;border:2px solid var(--nk);padding:3px 6px;background:var(--es)}
+.mpEvtR i.ok,.hcProg i.ok,.carProg i.ok{background:var(--nk);color:var(--pp)}
+.mpEvtR i.ok::before,.hcProg i.ok::before,.carProg i.ok::before{content:'✓ '}
+.mpEvtR i.agora,.hcProg i.agora,.carProg i.agora{background:var(--rs)}
+.mpEvtR i.agora::before,.hcProg i.agora::before,.carProg i.agora::before{content:'▶ '}
+.hcProg i.x{text-decoration:line-through;background:var(--rt)}
+.mpEvtRes{font:400 13px var(--zine)}
+#bPicoLivre,#bPicoSim{min-height:40px;margin-top:8px;font-size:14px;padding:6px 12px}
+.hCar.evt::before{content:attr(data-tag)}
+.hCar b{display:block;font:400 18px/1.05 var(--grito);text-transform:uppercase;letter-spacing:.01em;margin-bottom:5px}
+.hCar .hcProg{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 6px}
+.hCar .hcTxt,.hCar .hcQuest{display:block}
+.hCar .hcQuest{margin-top:4px;font:400 14px/1.25 var(--tag)}
+/* cartão de resultado com evento: duas colunas em telas de até 700 px de altura (cabe sem rolar) */
+@media (max-height:700px) and (min-width:701px){
+ #cHeat .box:has(.hCar.evt){max-width:780px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);column-gap:22px;align-items:start}
+ #cHeat .box:has(.hCar.evt) .hCar.on{margin-top:14px}
+}
+#cCarreira,#cAviso{background:radial-gradient(ellipse 120% 95% at 50% 45%,transparent 55%,rgba(13,13,15,.22) 100%),var(--grao) 0 0/6px 6px,var(--pp)}
+#cAviso::before{content:'zine da carreira';position:absolute;right:2%;bottom:3%;font:400 clamp(32px,6vw,80px)/1 var(--pich);color:var(--nk);opacity:.07;transform:rotate(-5deg);pointer-events:none}
+.carBox{overflow:hidden!important;max-height:calc(var(--vh)*94);display:flex;flex-direction:column}
+.carBox>*{flex:none}
+.carBox{transform:rotate(-.4deg)}
+#avTag{align-self:flex-start}
+.carBtns button{flex:1 1 230px}
+.carBtns button:disabled{opacity:.45;cursor:not-allowed;box-shadow:2px 2px 0 var(--nk);text-decoration:line-through}
+#carCorpo,#avCorpo{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;margin:0 -8px;padding:0 8px 6px}
+.carBtns{border-top:2px dashed rgba(13,13,15,.35);margin-top:4px}
+#avCorpo .avQuest{font:400 15px/1.25 var(--tag)}
+/* menu com carreira: sem o subtítulo, casa dentro do quadro, botões secundários numa linha */
+#cStart.temObj .sub,#cStart.temObj .mHome{display:none}
+#cStart.temObj .mBtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:10px}
+#cStart.temObj .mBtns #bStart{grid-column:1/-1}
+#cStart.temObj .mBtns button.alt{font-size:12.5px;padding:8px 6px;min-height:44px;letter-spacing:.02em}
+#cStart.temObj .mBtns button.alt:focus::after{content:none}
+.carBox::before{content:none!important}
+#avBox{max-width:580px}
+#avBox.larga{max-width:760px}
+#avTag{display:inline-block;font:400 15px/1.1 var(--tag);background:var(--am);border:2px solid var(--nk);padding:3px 10px;transform:rotate(-2deg);box-shadow:2px 2px 0 var(--nk);margin-bottom:8px}
+#avBox h2{font-size:38px;display:block;margin:4px 0 6px;background:none;padding:0}
+#avMan{font:400 16px/1.3 var(--zine);background:var(--nk);color:var(--pp);padding:8px 12px;margin:4px 0 10px!important;text-transform:uppercase;letter-spacing:.02em;transform:rotate(-.6deg)}
+#avCorpo p{margin:5px 0;font-size:15px}
+#avCorpo .avOk,#avCorpo .avNo,#avCorpo .avPremio,#avCorpo .avObj,#avCorpo .avEra{padding:4px 8px;border-left:5px solid var(--nk)}
+#avCorpo .avOk{background:rgba(25,181,176,.28)}#avCorpo .avOk::before{content:'✓ '}
+#avCorpo .avNo{background:rgba(232,38,28,.14)}
+#avCorpo .avPremio{background:rgba(255,214,10,.5)}
+#avCorpo .avObj{font-weight:800}
+#avCorpo .avEra{font:400 22px/1.1 var(--grito);text-transform:uppercase;background:var(--am)}
+#avCorpo .avOp{font:400 13.5px/1.3 var(--zine);margin:2px 0}
+.carFala{font:400 16px/1.3 var(--tag);margin:10px 0 4px!important;padding:6px 10px;background:var(--es);border:2px dashed var(--nk);transform:rotate(.5deg)}
+.carFala b{font:800 11px/1 var(--info);letter-spacing:.08em;text-transform:uppercase;margin-right:4px}
+.carBtns{display:flex;flex-wrap:wrap;gap:0 12px}
+.carBtns button{flex:1 1 200px;width:auto}
+.carTab{width:100%;border-collapse:collapse;margin:6px 0;font-size:13.5px}
+.carTab th{font:800 10.5px/1 var(--info);letter-spacing:.1em;text-transform:uppercase;text-align:left;padding:4px 6px;border-bottom:3px solid var(--nk)}
+.carTab td{vertical-align:baseline;line-height:1.3;padding:3px 6px;border-bottom:1.5px dashed rgba(13,13,15,.3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:280px}
+.carTab td:first-child{font:400 15px var(--grito);width:30px}
+.carTab td:last-child,.carTab th:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.carTab tr.eu td{background:var(--am);font-weight:800}
+.carTab tr.corte td{border-bottom:3px dashed var(--vm)}
+.carTab tr.gap td{border:0;padding:0 6px;line-height:.8}
+#carBox{max-width:980px}
+.carHead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.carHead h2{margin:0}
+.carChips{display:flex;gap:6px;flex-wrap:wrap}
+.carChips span{background:var(--nk);color:var(--pp);font:800 12px/1 var(--info);padding:5px 9px;text-transform:uppercase;letter-spacing:.06em}
+.carEras{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 8px}
+.carEras div{border:2px solid var(--nk);padding:5px 8px;background:var(--es);display:flex;flex-direction:column}
+.carEras b{font:400 17px/1 var(--grito);text-transform:uppercase}
+.carEras small{font:400 11.5px var(--zine)}
+.carEras .feito{background:var(--nk);color:var(--pp)}.carEras .feito b::after{content:' ✓'}
+.carEras .agora{background:var(--am);box-shadow:3px 3px 0 var(--nk);transform:rotate(-1deg)}
+.carGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.carCol{display:flex;flex-direction:column;gap:6px;min-width:0}
+.carK{display:block;font:800 10.5px/1 var(--info);letter-spacing:.14em;text-transform:uppercase;margin:6px 0 3px}
+.carObj{border:3px solid var(--nk);background:var(--es);padding:8px 12px;box-shadow:4px 4px 0 var(--nk)}
+.carObj>b{display:block;font:400 22px/1.05 var(--grito);text-transform:uppercase}
+.carObj p{margin:4px 0;font:400 13.5px/1.3 var(--zine)}
+.carObj .carPremio{background:rgba(255,214,10,.5);padding:2px 6px;font:600 13px var(--info)}
+.carProg{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+.cd,.cq,.cv{display:flex;gap:8px;align-items:baseline;font-size:13.5px;padding:2px 0}
+.cd i,.cq i{font-style:normal;font-weight:800;width:14px;flex:none}
+.cd.feito,.cq.feito{opacity:.6}.cd.agora{font-weight:800;background:var(--am);padding:2px 6px}
+.cd.prox{font:400 13px var(--zine)}
+.cv{justify-content:space-between;border-bottom:1.5px dashed rgba(13,13,15,.3)}
+.cv b{font:800 12.5px var(--info);white-space:nowrap}
+.cv.agora{background:var(--am);font-weight:800;padding:2px 6px}.cv.feito{opacity:.7}
+.carEvs{max-height:190px;overflow:auto}
+.carTit p{margin:2px 0;font-size:13.5px}.carTit p.mundial{font:400 17px var(--grito);text-transform:uppercase;background:var(--am);padding:2px 6px}
+.carLog p{margin:2px 0;font:400 12.5px/1.3 var(--zine)}
+@media(max-width:700px){.carGrid{grid-template-columns:1fr}.carEras{grid-template-columns:repeat(2,1fr)}}
+@media(max-height:520px){
+ .mObj{margin:4px 0 0;padding:5px 10px 6px}.moFala{display:none}.moDet{font-size:11.5px}.moTit{font-size:17px}
+ #avBox h2{font-size:28px}#avMan{font-size:13.5px;padding:5px 10px}#avCorpo p{font-size:13.5px}
+ .carEras{margin:6px 0 4px}.carEras b{font-size:14px}.carObj>b{font-size:18px}
+ #mapObj{font-size:11px}#mapObj span{font-size:11px}
+}
+/* comissão técnica e crew (tela Carreira) */
+.carStaff{margin-top:10px;border-top:2px dashed rgba(13,13,15,.35);padding-top:4px}
+.carKRow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.carMini{min-height:30px!important;padding:3px 10px!important;font-size:11.5px!important;width:auto!important;margin:4px 0 0!important;letter-spacing:.04em}
+.carMini:focus{padding-right:28px!important}
+@media (pointer:coarse){.carMini{min-height:40px!important}}
+.cs{border-bottom:1.5px dashed rgba(13,13,15,.3);padding:3px 0 4px}
+.csTop{display:flex;gap:8px;align-items:baseline;justify-content:space-between}
+.csTop b{font:800 14px/1.2 var(--info)}
+.csPapel{font:800 10px/1 var(--info);letter-spacing:.08em;text-transform:uppercase;background:var(--nk);color:var(--pp);padding:3px 6px;white-space:nowrap}
+.csEf{display:block;font:600 11.5px/1.3 var(--info);color:#3a3a3d}
+.csFala{margin:2px 0 0!important;font:400 13px/1.3 var(--zine)}
+.csSoma{margin:6px 0 0!important;font:600 12.5px/1.3 var(--info);background:rgba(25,181,176,.22);padding:4px 8px;border-left:5px solid var(--nk)}
+.csSoma.csOf{background:rgba(255,214,10,.5)}
+.csNota{font-size:11.5px!important;margin:4px 0 0!important}
+.hCar .hcCrew{display:block;margin-top:5px;font:400 13.5px/1.3 var(--zine);border-left:4px solid var(--nk);padding-left:7px}
+.ajNota{margin-top:10px}
+
+/* ----- Haole 3D: remada e drop */
+#carrega{position:fixed;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;background:#1b3550;color:#fff;font:700 clamp(20px,4vw,34px)/1.2 system-ui,sans-serif;z-index:50}
+/* ----- velocímetro, tempo de ar/tubo, guia do dedo e aviso de celular em pé */
+#vc,#vx,#gi{visibility:hidden}body.jogando #vc,body.jogando #vx,body.jogando.toque #gi{visibility:visible}
+#vc{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:14px;width:92px;height:92px;border-radius:50%;border:2px solid rgba(237,230,214,.5);background:rgba(13,13,15,.2);display:flex;align-items:center;justify-content:center;pointer-events:none;color:var(--es);text-shadow:0 2px 0 rgba(13,13,15,.35)}
+#vc b{font:400 46px/1 var(--grito);letter-spacing:.01em;transition:color .2s;font-variant-numeric:tabular-nums}
+#vc i{font:800 9px/1 var(--info);font-style:normal;letter-spacing:.1em;writing-mode:vertical-rl;transform:rotate(180deg);margin-left:3px;opacity:.8}
+#vc span{position:absolute;left:100%;bottom:6px;margin-left:6px;font:800 15px/1 var(--info);letter-spacing:.02em;white-space:nowrap;opacity:.95}
+#vc.sobe b{color:#b6f3ad}#vc.cai b{color:#ffb4c0}
+#vc span.av{color:var(--am);opacity:1;text-shadow:0 1px 0 rgba(13,13,15,.8),0 0 4px rgba(13,13,15,.6)}
+#vx{position:fixed;left:calc(max(14px,env(safe-area-inset-left)) + 4px);bottom:116px;width:48px;height:48px;border-radius:50%;border:2px solid rgba(237,230,214,.5);background:rgba(13,13,15,.2);display:none;align-items:center;justify-content:center;flex-direction:column;color:var(--es);pointer-events:none;text-shadow:0 1px 0 rgba(13,13,15,.4)}
+#vx.on{display:flex}#vx b{font:800 15px/1 var(--info);font-variant-numeric:tabular-nums}#vx i{font:800 7px/1 var(--info);font-style:normal;letter-spacing:.12em;text-transform:uppercase;opacity:.8;margin-top:2px}
+#gi{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:26px;width:3px;height:84px;background:rgba(237,230,214,.35);border-radius:2px;pointer-events:none}
+#gi i{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px;border-radius:50%;background:var(--es);box-shadow:0 1px 0 rgba(13,13,15,.5)}
+#spd{display:none!important}
+/* seção que vai fechar ainda fora da tela: setinha pequena na borda da frente da tela, na altura da crista (some quando a seção entra na tela) */
+#sx{position:fixed;right:max(10px,env(safe-area-inset-right));top:30%;--d:1;display:none;flex-direction:column;align-items:flex-end;gap:3px;transform:translateY(-100%);pointer-events:none;color:var(--am);text-shadow:0 1px 0 rgba(13,13,15,.6)}
+body.jogando #sx.on{display:none}   /* setinha "vai fechar" desligada a pedido do dono: nada de poluir a tela */
+#sx.esq{right:auto;left:max(10px,env(safe-area-inset-left));align-items:flex-start;--d:-1}
+#sx i{font:800 26px/.7 var(--info);font-style:normal;letter-spacing:-.08em;animation:sxP .7s ease-in-out infinite}
+#sx.esq i{scale:-1 1}
+#sx b{font:800 9.5px/1 var(--info);letter-spacing:.12em;text-transform:uppercase;color:var(--es);background:rgba(13,13,15,.5);padding:3px 5px 2px;border-radius:2px;text-shadow:none}
+@keyframes sxP{0%,100%{opacity:.5;translate:0 0}50%{opacity:1;translate:calc(var(--d)*4px) 0}}
+#gira{display:none;position:fixed;inset:0;z-index:99;background:var(--nk);color:var(--es);flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:24px}
+#gira b{font:400 34px/1 var(--grito);text-transform:uppercase}#gira span{font:700 15px/1.3 var(--info)}
+@media (orientation:portrait) and (pointer:coarse){#gira{display:flex}}
+/* celular deitado (tela baixa): menu inteiro cabe sem rolar */
+@media (max-height:460px) and (orientation:landscape){
+  #cStart{align-items:flex-start;overflow-y:auto;padding:8px 12px}#cStart::before{display:none}   /* a pichação de fundo, girada, criava 17 px de rolagem à toa */
+  #cStart .logo{max-width:210px;margin:0}#cStart .sub,#cStart #rot,#cStart .marAgora{display:none}
+  #cStart .mObj{margin:4px 0 0;padding:5px 10px 6px}#cStart .mBtns{display:grid;grid-template-columns:1fr 1fr;gap:0 8px;max-width:440px}
+  #cStart .mBtns button{margin-top:7px;padding-top:6px;padding-bottom:6px}#cStart .mBtns #bStart{grid-column:1/-1}
+  #cStart .mBtns button.alt{font-size:12.5px;letter-spacing:.02em;padding-left:8px;padding-right:8px;min-height:42px}#cStart .mBtns button.alt:focus::after{content:none}
+  /* com a carreira começada entram o objetivo e mais um botão: logo menor e objetivo enxuto, pra tudo caber sem rolar */
+  #cStart.temObj .logo{max-width:150px}#cStart.temObj .mObj .moK{display:none}#cStart.temObj .mObj{gap:1px}
+  #cStart.temObj .mBtns{column-gap:8px}#cStart.temObj .mBtns button.alt{font-size:11.5px;padding:5px 5px;min-height:42px}
+  #cStart #best{margin-top:5px}
+  #cStart .mRight{min-height:0;max-height:calc(100vh - 34px)}#cStart .mRight canvas{height:190px}
+  #vc{width:76px;height:76px;bottom:10px}#vc b{font-size:38px}#vx{bottom:94px}
+  html #rem{bottom:6%;gap:4px}html #rem b{font-size:28px}   /* medidor da remada mais baixo e menor: fica longe do surfista */
+  /* linha de cima do HUD numa linha só: o nome do pico já aparece no aviso do começo da onda */
+  #hud #hSpotW{display:none!important}#hud{gap:4px 14px}
+  #hud{padding:6px max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left))}
+}
+/* celular deitado com a barra do navegador à vista (tela bem baixa): aperta mais um pouco */
+@media (max-height:340px) and (orientation:landscape){
+  #cStart .logo{max-width:150px}#cStart.temObj .logo{max-width:118px}#cStart #best{display:none}
+  #cStart .mBtns button{margin-top:5px}#cStart .mObj .moDet{display:none}
+  #cHelp .hBts button{margin-top:5px;min-height:40px}
+  #cWave .big{font-size:38px}#cWave .notes span{font-size:18px;padding:3px 0 5px}#cWave .box{padding:10px 16px}#wCrit .crit{gap:0}#wList{max-height:calc(var(--vh)*100 - 132px)}
+}
+html,body{overscroll-behavior:none}#c{touch-action:none}body.jogando{touch-action:none;user-select:none;-webkit-user-select:none}
+#rem{position:fixed;left:50%;bottom:13%;transform:translateX(-50%) rotate(-1.5deg);display:none;flex-direction:column;align-items:center;gap:6px;pointer-events:none;width:min(420px,80vw)}
+#rem.on{display:flex}
+#rem b{font:400 34px/1 var(--grito);text-transform:uppercase;color:var(--es);text-shadow:-2px -2px 0 var(--nk),2px -2px 0 var(--nk),-2px 2px 0 var(--nk),2px 2px 0 var(--nk),5px 5px 0 var(--rs)}
+.remBar{position:relative;width:100%;height:18px;background:var(--es);border:3px solid var(--nk);box-shadow:4px 4px 0 var(--nk)}
+.remOk{position:absolute;top:0;bottom:0;left:55.4%;width:16.1%;background:var(--am)}
+#remM{position:absolute;top:-7px;bottom:-7px;width:6px;margin-left:-3px;background:var(--rs);border:2px solid var(--nk)}
+#rem small{font:400 14px/1.2 var(--zine);color:var(--es);text-shadow:0 1px 0 var(--nk),0 0 4px var(--nk),0 0 2px var(--nk)}
+body:not(.haspad) .soPad{display:none!important}
+.soDedo{display:none}
+@media (pointer:coarse){.soDedo{display:inline}.soTecla{display:none}}
+/* ----- Haole 3D: mar, tempestade, critérios e 5 juízes */
+#hud div:has(#hMar){order:0;opacity:.8}
+#hud #hMar{font-size:11px;letter-spacing:.06em}
+.marAgora{font:400 14px/1.3 var(--zine);margin:10px 0 0;color:var(--nk)}
+.marAgora b{background:var(--nk);color:var(--pp);padding:1px 6px;font:800 12px var(--info);text-transform:uppercase;letter-spacing:.06em}
+.marAgora span{opacity:.7;font-size:12.5px}
+body.storm .marAgora b{background:var(--rx)}
+/* ----- jogo livre: botão no menu, tela de escolha (#cLivre), HUD sem rival e botão de trocar de pico no resultado */
+button.livre{background:var(--tq)}
+/* menu de quem ainda não começou a carreira, em tela de altura média: botões secundários em duas colunas, pra coluna com o botão novo não passar da tela */
+@media (max-height:820px) and (min-height:461px){#cStart:not(.temObj) .mBtns{display:grid;grid-template-columns:1fr 1fr;column-gap:10px}#cStart:not(.temObj) .mBtns #bStart{grid-column:1/-1}#cStart:not(.temObj) .mBtns button.alt{font-size:13px;padding:8px 8px;letter-spacing:.02em}#cStart:not(.temObj) .mBtns button.alt:focus::after{content:none}}
+body.livre #hRW{display:none}
+#bWaveLivre{display:none}body.livre #bWaveLivre{display:block}
+/* celular deitado, menu de quem ainda não começou a carreira: 3 colunas, pra o botão novo não criar mais uma linha */
+@media (max-height:460px) and (orientation:landscape){#cStart:not(.temObj) .mBtns{grid-template-columns:repeat(3,minmax(0,1fr))}#cStart:not(.temObj) .mBtns button.alt{font-size:11.5px;padding:5px 5px}}
+/* resultado no jogo livre, tela alta: os dois botões lado a lado, pra caixa não crescer e o botão novo não sair da tela */
+@media (min-height:521px){body.livre #bNext{display:inline-block;vertical-align:top;width:54%}body.livre #bWaveLivre{display:inline-block;vertical-align:top;width:calc(46% - 18px);margin-left:8px;min-height:48px;padding:10px 6px}body.livre #bWaveLivre:focus::after{content:none}}
+#cLivre .box.lv{max-width:1000px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px 20px;height:min(calc(var(--vh)*100 - 32px),640px);max-height:none;overflow:hidden;padding:16px 18px}
+.lvEsq,.lvDir{display:flex;flex-direction:column;min-height:0;min-width:0}
+.lvDir{overflow-y:auto;padding:2px 8px 8px 2px}
+.lvHead{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}.lvHead .muted{font-size:13px}
+.lvLista{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:4px 10px 10px 6px;display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:7px;align-content:start}
+.lvLista h3{grid-column:1/-1;margin:7px 0 0;padding-bottom:3px;font:400 13px/1 var(--zine);letter-spacing:.06em;text-transform:uppercase;border-bottom:2px dashed rgba(13,13,15,.35)}
+.lvLista h3:first-child{margin-top:0}
+.lvLista .opt{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;text-align:left;padding:6px 10px;min-height:46px}
+.lvLista .opt b{font:800 14px/1.1 var(--info)}.lvLista .opt small{font:600 11.5px/1.15 var(--info);opacity:.85}
+.lvSel{margin:0 0 4px!important;display:flex;flex-direction:column;gap:3px}
+.lvSel b{font:400 26px/1 var(--grito);text-transform:uppercase;letter-spacing:.02em}.lvSel span{font:600 13px/1.2 var(--info)}
+.lvDir h3{font:800 12px/1.2 var(--info);text-transform:uppercase;letter-spacing:.12em;margin:8px 0 6px}
+#lvMar.off{opacity:.4}
+#bLvStorm.lig{background:var(--rx);color:var(--es)}#bLvStorm.lig:focus{background:var(--foc);color:var(--nk)}
+#lvNota{min-height:18px;font-size:12.5px;margin:6px 0 0}
+.lvRow{display:flex;gap:10px}.lvRow button{flex:1}
+#cLivre .lvDir button:focus::after{content:none}
+@media (max-height:520px){
+ #cLivre .box.lv{height:calc(var(--vh)*100 - 20px);padding:8px 12px;gap:6px 14px}
+ .lvHead .muted,#lvPais{display:none}.lvSel b{font-size:21px}.lvSel span{font-size:12px}
+ .lvDir h3{margin:4px 0 4px}#lvMar{gap:5px}#lvMar .opt{min-height:34px;padding:3px 8px;font-size:12.5px}
+ #cLivre .lvDir button{margin-top:6px;min-height:40px;padding:5px 10px}#cLivre .lvDir #lvMar .opt{margin-top:0;min-height:34px}
+ #lvNota{margin-top:3px;font-size:11.5px;min-height:15px}
+ .lvLista .opt{min-height:42px;padding:4px 9px}
+ /* resultado no jogo livre: o botão de trocar de pico vai embaixo da lista, ao lado do "Próxima onda" */
+ body.livre #wList{grid-row:3/5;max-height:calc(var(--vh)*100 - 200px)}body.livre #bWaveLivre{grid-column:1;grid-row:5;margin-top:8px;align-self:end}
+}
+@media (max-width:700px){#cLivre .box.lv{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;height:calc(var(--vh)*100 - 20px)}.lvDir{overflow:visible}}
+button.storm{background:var(--es)}
+body.storm button.storm{background:var(--rx);color:var(--es)}
+body.storm button.storm:focus{background:var(--foc);color:var(--nk)}
+.notes span.fora{opacity:.42;text-decoration:line-through;text-decoration-thickness:3px}
+.notes{gap:5px}.notes span{font-size:22px}
+.crit{display:grid;gap:3px;margin:10px 0 2px;padding-top:6px;border-top:2px dashed rgba(13,13,15,.35)}
+.crit span{display:grid;grid-template-columns:92px 1fr 34px;align-items:center;gap:8px;font-size:12.5px}
+.crit small{font:800 11px/1 var(--info);letter-spacing:.05em;text-transform:uppercase}
+.crit i{display:block;height:8px;background:linear-gradient(90deg,var(--az) var(--w),rgba(13,13,15,.12) var(--w));border:1.5px solid var(--nk)}
+.crit b{font:400 16px var(--grito);text-align:right}
+.board .st{font-size:11.5px}.board .st span{width:86px;flex:none}
+</style>
+</head>
+<body class="inmenu">
+<canvas id="c"></canvas>
+<div id="vc"><b id="hVel">0</b><i>km/h</i><span id="hAng"></span></div>
+<div id="vx"><b id="hAr"></b><i id="hArL"></i></div>
+<div id="gi"><i id="giI"></i></div>
+<div id="sx" aria-hidden="true"><i>››</i><b>vai fechar</b></div>
+<div id="gira"><b>Deite o celular</b><span>O jogo é na horizontal.</span></div>
+<div id="hud">
+  <div id="hSpotW" style="display:none">Pico <b id="hSpot"></b></div>
+  <div id="hMarW">Mar <b id="hMar"></b></div>
+  <div>Onda <b id="hW">1/3</b></div>
+  <div>Pontos <b id="hP">0.0</b></div>
+  <div>Tempo <b id="hT">30</b></div>
+  <div id="hRW">Rival <b id="hR">0.00</b></div>
+</div>
+<div id="pop"></div>
+<div id="carrega">Preparando a onda...</div>
+<div id="rem"><b id="remT">Rema...</b><div class="remBar"><i class="remOk"></i><i id="remM"></i></div><small><span class="soDedo">toque na tela</span><span class="soTecla">aperte espaço (ou clique)</span><span class="soPad"> ou <span class="xb a">A</span></span> com o marcador na faixa amarela</small></div>
+<div id="spd"><i id="spdI"></i></div>
+<div id="pad">Controle Xbox conectado</div>
+
+<div class="card on" id="cStart"><div class="box menu">
+  <div class="mLeft">
+    <h1 class="logo" aria-label="Haole Simulator">
+      <svg viewBox="0 0 440 196" aria-hidden="true" focusable="false">
+        <g transform="translate(12 6) skewX(-11)">
+          <text x="34" y="122" font-family="Anton,Impact,sans-serif" font-size="128" letter-spacing="2" fill="#0D0D0F" stroke="#0D0D0F" stroke-width="12" stroke-linejoin="round" transform="translate(9 9)">HAOLE</text>
+          <text x="34" y="122" font-family="Anton,Impact,sans-serif" font-size="128" letter-spacing="2" fill="#FFD60A" stroke="#0D0D0F" stroke-width="12" stroke-linejoin="round" paint-order="stroke">HAOLE</text>
+        </g>
+        <g transform="rotate(-2.5 210 160)">
+          <rect x="34" y="138" width="330" height="40" fill="#0D0D0F"/>
+          <text x="199" y="168" text-anchor="middle" font-family="'Special Elite','Courier New',monospace" font-size="30" letter-spacing="9" fill="#EDE6D6">SIMULATOR</text>
+        </g>
+        <g transform="translate(386 44) rotate(14)">
+          <polygon points="0,-44 10,-30 26,-37 26,-20 43,-15 33,-1 43,13 27,18 26,36 10,30 0,44 -10,30 -26,36 -27,18 -43,13 -33,-1 -43,-15 -26,-20 -26,-37 -10,-30" fill="#0D0D0F" transform="translate(4 4)"/>
+          <polygon points="0,-44 10,-30 26,-37 26,-20 43,-15 33,-1 43,13 27,18 26,36 10,30 0,44 -10,30 -26,36 -27,18 -43,13 -33,-1 -43,-15 -26,-20 -26,-37 -10,-30" fill="#FF2E88" stroke="#0D0D0F" stroke-width="3" stroke-linejoin="round"/>
+          <text y="-3" text-anchor="middle" font-family="Anton,Impact,sans-serif" font-size="15" letter-spacing="1" fill="#0D0D0F">FOREVER</text>
+          <text y="17" text-anchor="middle" font-family="Anton,Impact,sans-serif" font-size="21" letter-spacing="1.5" fill="#0D0D0F">GROM</text>
+        </g>
+      </svg>
+    </h1>
+    <p class="sub">Surf de bateria. 3 ondas, valem as 2 melhores notas.</p>
+    <p class="mHome" id="mHome"></p>
+    <div class="mObj" id="mObj" style="display:none"></div>
+    <div class="mBtns">
+      <button id="bStart" class="main"><span class="xb a">A</span>Jogar</button>
+      <button id="bLivre" class="alt livre">Jogo livre</button>
+      <button id="bStorm" class="alt storm">Modo tempestade: desligado</button>
+      <button id="bChar" class="alt">Personalizar surfista</button>
+      <button id="bCarreira" class="alt">Carreira</button>
+      <button id="bHelp" class="alt">Como jogar</button>
+      <button id="bSensM" class="alt"></button>
+    </div>
+    <p id="semPlaca" style="display:none;font-size:14px;font-weight:700;margin:6px 0">Seu navegador está sem placa de vídeo, por isso o jogo trava. No Chrome: Configurações, Sistema, ligue a aceleração gráfica e reinicie.</p>
+    <p class="marAgora">Mar agora: <b id="hMarMenu"></b> <span id="marMuda"></span></p>
+    <p class="muted" id="best"></p>
+    <p class="muted" id="rot">Dica: no celular, deite a tela.</p>
+  </div>
+  <div class="mRight"><span class="mTag" aria-hidden="true">seu grom</span><canvas id="mCv"></canvas><p class="mName" id="mName"></p></div>
+</div></div>
+
+<div class="card" id="cHelp"><div class="box">
+  <h2>Como jogar</h2>
+  <div class="hTxt">
+  <ul>
+    <li><b>Dropar:</b> toque na tela (ou espaço / <span class="xb a">A</span>) quando o marcador estiver na faixa amarela.</li>
+    <li><b>Virar:</b> deslize o dedo em qualquer lugar da tela. <b>Pra baixo a prancha sobe a onda, pra cima ela desce</b> (dá pra inverter no botão aqui embaixo). Quanto mais longe você desliza, mais fechada a curva. Soltou, ela segue reto.</li>
+    <li><b>Teclado:</b> ↑ ou W sobe, ↓ ou S desce. <b>Controle:</b> analógico <span class="xb sh">L</span> pra cima e pra baixo.</li>
+    <li><b>Aéreo:</b> pegue velocidade embaixo, suba reto e passe do lip. No ar, o mesmo controle gira a prancha: solte e deslize de novo pra girar. Solte antes de cair que ela se endireita.</li>
+  </ul>
+  <p class="muted">Manobras: cavada no pé da onda, batida no lip (vertical vale mais), rasgada, floater por cima da seção quebrando, tubo (fique logo à frente da espuma, embaixo do lip que joga) e aéreo. Perto da espuma vale mais; repetir vale menos.</p>
+  <p class="muted">Julgamento (regras do circuito mundial): 5 juízes dão de 0 a 10, a maior e a menor nota saem e vale a média das 3 do meio. Eles olham velocidade, potência, fluidez, variedade e dificuldade. Na bateria valem as 2 melhores ondas.</p>
+  <p class="muted">O mar muda a cada 4 minutos (pequeno e mexido, normal, clássico, série grande, fechadeira). O modo tempestade deixa a onda perfeita: grande, oca, limpa e sem fechar.</p>
+  <p class="muted ajNota">Ajuste: a comissão técnica usa lendas reais do surf em papel de homenagem (falas inventadas pro jogo). Dá pra trocar por versões fictícias no botão "Comissão técnica".</p>
+  </div>
+  <div class="hBts">
+  <button id="bInv" class="alt"></button>
+  <button id="bSens" class="alt"></button>
+  <button id="bCam" class="alt"></button>
+  <button id="bNomesAj" class="alt">Comissão técnica: nomes reais</button>
+  <button id="bHelpBack" class="main"><span class="xb a">A</span>Voltar ao menu</button>
+  </div>
+</div></div>
+
+<div class="card" id="cChar"><div class="box wide">
+  <div class="chHead"><h2>Seu surfista</h2><span class="muted soPad">Direcional navega, <span class="xb sh">LB</span><span class="xb sh">RB</span> troca de aba</span></div>
+  <div class="chGrid">
+    <div class="chPrev"><canvas id="chCv"></canvas><button id="bRand" class="alt">Aleatório</button></div>
+    <div class="chSide"><div id="chTabs" class="tabs"></div><div id="chPanel"></div></div>
+  </div>
+  <button id="bDone" class="main"><span class="xb a">A</span>Salvar e voltar ao menu</button>
+</div></div>
+
+<div class="card" id="cWave"><div class="box">
+  <h2 id="wTitle">Onda 1</h2>
+  <p id="wWhy" class="muted"></p>
+  <div id="wList"></div>
+  <div id="wCrit"></div>
+  <div class="notes" id="wNotes"></div>
+  <div class="big" id="wNote">0.00</div>
+  <button id="bNext" class="main"><span class="xb a">A</span>Próxima onda</button>
+  <button id="bWaveLivre" class="alt">Trocar de pico</button>
+</div></div>
+
+<div class="card" id="cLivre"><div class="box wide lv">
+  <div class="lvEsq">
+    <div class="lvHead"><h2>Jogo livre</h2><span class="muted">Todos os picos liberados. Sem bateria, sem rival e sem mexer na carreira.</span></div>
+    <div id="lvLista" class="lvLista"></div>
+  </div>
+  <div class="lvDir">
+    <p class="lvSel"><b id="lvNome"></b><span id="lvPais"></span><span id="lvInfo"></span></p>
+    <h3>Mar</h3>
+    <div id="lvMar" class="opts chip"></div>
+    <button id="bLvStorm" class="alt" aria-pressed="false">Tempestade: desligada</button>
+    <p class="muted" id="lvNota"></p>
+    <button id="bLvGo" class="main"><span class="xb a">A</span>Surfar</button>
+    <div class="lvRow"><button id="bLvChar" class="alt">Personalizar</button><button id="bLvBack" class="alt">Menu</button></div>
+  </div>
+</div></div>
+
+<div class="card" id="cHeat"><div class="box">
+  <div class="hCol">
+  <h2 id="hTitle">Fim da bateria</h2>
+  <div id="hList"></div>
+  <div class="row"><span>Você (2 melhores)</span><b id="hYou">0</b></div>
+  <div class="row"><span>Rival</span><b id="hRiv">0</b></div>
+  </div><div class="hCol">
+  <p class="muted" id="hBest"></p>
+  <p class="hCar" id="hCar"></p>
+  <button id="bAgain" class="main"><span class="xb a">A</span>Nova bateria</button>
+  <button id="bHeatMapa" class="alt">Voltar ao mapa</button>
+  <button id="bMenu" class="alt">Menu principal</button>
+  </div>
+</div></div>
+
+<div class="card" id="cMapa"><div id="mapCard">
+  <div id="mapVp"><svg id="mapSvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg><svg id="mapLines" xmlns="http://www.w3.org/2000/svg"></svg><div id="mapPins"></div></div>
+  <div id="mapTop">
+    <button id="bMapBack" class="alt"><span class="xb b">B</span>Menu</button>
+    <div class="mapTit"><h2 id="mapTitle">Mapa dos picos</h2><p id="mapSub"></p><p id="mapObj"></p></div>
+    <div class="sp"></div>
+    <button id="bMapTroca" class="alt">Trocar casa</button>
+    <div class="zm"><button id="bZoomOut" class="alt" aria-label="Afastar">−</button><button id="bZoomIn" class="alt" aria-label="Aproximar">+</button></div>
+  </div>
+  <div id="mapLeg">
+    <span class="nc"><i class="c"></i>Sua casa</span><span class="nc"><i class="l"></i>Liberado</span><span class="nc"><i class="t"></i>Trancado</span><span class="nc"><i class="w"></i>Etapa do CT (nº)</span><span class="nc"><i class="e"></i>Evento da temporada</span>
+    <span class="mc"><i class="c"></i>Pode ser sua casa</span><span class="mc"><i class="t"></i>Outros picos (liberam na carreira)</span>
+    <span class="pd">Direcional/L: picos · A: escolher · LB/RB: zoom · R: mover · LT/RT: rolar info</span>
+  </div>
+  <aside id="mapPanel" aria-live="polite"><div id="mapInfo"></div><div class="mpFoot"><p id="mapNota"></p><button id="bPicoAcao" class="main"><span class="xb a">A</span>Surfar aqui</button><button id="bPicoSim" class="alt" style="display:none">Simular etapa</button><button id="bPicoLivre" class="alt" style="display:none">Treino livre aqui</button></div></aside>
+  <div id="mapToast"></div>
+</div></div>
+
+<div class="card" id="cCarreira"><div class="box wide carBox" id="carBox">
+  <div id="carCorpo"></div>
+  <div class="carBtns"><button id="bCarMapa" class="main"><span class="xb a">A</span>Ir pro mapa</button><button id="bCarVoltar" class="alt"><span class="xb b">B</span>Voltar</button></div>
+</div></div>
+
+<div class="card" id="cAviso"><div class="box carBox" id="avBox">
+  <span id="avTag"></span>
+  <h2 id="avTit"></h2>
+  <p id="avMan"></p>
+  <div id="avCorpo"></div>
+  <div class="carBtns" id="avBtns"></div>
+</div></div>
+
+<!-- ===== INÍCIO: FALAS COM BUSTO E TELA DE PERSONAGENS (Agente M, protótipo; a lógica está em js/falas.js) ===== -->
+<style>
+/* caixa de fala: papel colado com fita, nome em etiqueta na cor do personagem, busto 3D recortado saindo de uma foto com retícula */
+#fala{position:fixed;inset:0;z-index:70;display:none;background:rgba(13,13,15,.5);cursor:pointer;outline:0;--fc:#FFD60A}
+#fala.on{display:block}
+.flLinha{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:1020px;display:flex;align-items:flex-end;padding:0 max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+#fala.dir .flLinha{flex-direction:row-reverse}
+.flBusto{position:relative;flex:none;width:clamp(150px,min(27vw,calc(var(--vh)*56)),330px);aspect-ratio:.86;margin:0 -26px 0 0;z-index:2;pointer-events:none}
+#fala.dir .flBusto{margin:0 0 0 -26px}
+.flBusto::before{content:'';position:absolute;left:6%;right:8%;top:26%;bottom:0;background:var(--fc) radial-gradient(rgba(13,13,15,.22) 1.6px,transparent 2px) 0 0/9px 9px;border:3px solid var(--nk);box-shadow:5px 5px 0 var(--nk);transform:rotate(-2deg)}
+.flBusto::after{content:'';position:absolute;left:4%;right:6%;bottom:-2px;height:4px;background:var(--nk);transform:rotate(-2deg);z-index:3}
+.flBusto canvas{position:relative;width:100%;height:100%}
+#fala.semBusto .flBusto{display:none}
+.flCx{position:relative;flex:1;z-index:1;background:var(--es) var(--grao) 0 0/6px 6px;color:var(--nk);border:3px solid var(--nk);border-radius:2px;box-shadow:6px 6px 0 var(--nk);padding:26px 22px 26px 44px;margin-bottom:8px;min-height:118px;transform:rotate(-.5deg)}
+#fala.dir .flCx{padding:26px 44px 26px 22px;transform:rotate(.5deg)}
+#fala.semBusto .flCx{padding:26px 22px}
+.flCx::before{content:'';position:absolute;top:-14px;right:64px;width:110px;height:26px;background:rgba(237,230,214,.82);border-left:2px dotted rgba(13,13,15,.2);border-right:2px dotted rgba(13,13,15,.2);box-shadow:0 1px 2px rgba(13,13,15,.25);transform:rotate(4deg)}
+#fala.dir .flCx::before{right:auto;left:64px;transform:rotate(-4deg)}
+#flNomeW{position:absolute;left:34px;top:-25px;display:flex;align-items:flex-end;gap:8px;transform:rotate(-2.5deg);max-width:calc(100% - 60px)}
+#fala.dir #flNomeW{left:auto;right:34px;flex-direction:row-reverse;transform:rotate(2deg)}
+#flNome{background:var(--fc);color:var(--nk);border:3px solid var(--nk);box-shadow:3px 3px 0 var(--nk);padding:4px 12px 3px;font:400 clamp(20px,2.6vw,28px)/1 var(--grito);text-transform:uppercase;letter-spacing:.02em;white-space:nowrap}
+#flQuem{background:var(--nk);color:var(--pp);padding:3px 8px 2px;margin-bottom:1px;font:400 12.5px/1.2 var(--zine);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#flQuem:empty{display:none}
+#flTxt{margin:0;font:400 clamp(16px,2.1vw,21px)/1.42 var(--zine);white-space:pre-wrap}
+#flB{visibility:hidden}
+#flConta{position:absolute;left:44px;bottom:6px;font:800 10.5px/1 var(--info);letter-spacing:.12em;opacity:.5}
+.flAv{position:absolute;right:12px;bottom:5px;display:flex;align-items:center;gap:6px;font:800 10.5px/1 var(--info);letter-spacing:.14em;text-transform:uppercase;opacity:0}
+.flAv .xb{min-width:20px;height:20px;font-size:11px;margin:0}
+#fala.fim .flAv{opacity:.75;animation:flPisca 1s steps(2) infinite}
+@keyframes flPisca{50%{opacity:.25}}
+#fala.dir #flConta{left:14px}#fala.dir .flAv{right:44px}
+body:not(.haspad) #fala .xb{display:none}
+/* enquanto a fala ou a tela de teste estão abertas, os quadros do atleta do jogador param de ser desenhados (o atleta 3D é um só) */
+body.mFala #mCv,body.mFala #chCv,body.mPers #mCv,body.mPers #chCv{display:none}
+/* botão discreto no menu principal */
+#bPers{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:8px;z-index:2;width:auto;min-height:0;margin:0;padding:6px 10px 4px;font:400 13px/1 var(--zine);text-transform:none;letter-spacing:0;background:var(--pp);border:2px dashed var(--nk);box-shadow:none;opacity:.85;transform:rotate(-2deg)}
+#bPers:focus{position:absolute;background:var(--foc);opacity:1;transform:rotate(-2deg)}
+#bPers::after{content:none}
+/* tela de teste: as 3 fichas */
+#pers{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;gap:6px;padding:12px max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left));color:var(--nk);
+ background:radial-gradient(ellipse 120% 95% at 50% 45%,transparent 55%,rgba(13,13,15,.22) 100%),var(--grao) 0 0/6px 6px,var(--pp)}
+#pers.on{display:flex}
+.psTopo{display:flex;align-items:center;gap:12px;flex:none}
+.psTopo h2{margin:0;font:400 clamp(26px,4vw,40px)/1 var(--grito);text-transform:uppercase;white-space:nowrap;text-shadow:3px 3px 0 var(--am)}
+.psTopo h2 small{font:400 14px/1 var(--zine);background:var(--nk);color:var(--pp);padding:4px 8px 2px;text-shadow:none;text-transform:none;vertical-align:middle;margin-left:6px}
+.psTopo p{flex:1;margin:0;font:400 13.5px/1.3 var(--zine)}
+.psTopo button{width:auto;flex:none;margin:0 0 0 auto;min-height:42px;padding:6px 30px 6px 14px;font-size:14px}
+.psTopo button+button{margin-left:0}
+#psLista{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start;overflow-y:auto;touch-action:pan-y;padding:8px 8px 12px 2px}
+.psCard{position:relative;background:var(--es) var(--grao) 0 0/6px 6px;border:3px solid var(--nk);box-shadow:5px 5px 0 var(--nk);padding:8px 10px 10px;transform:rotate(-.6deg)}
+.psCard:nth-child(2){transform:rotate(.5deg)}
+.psFoto{display:grid;grid-template-columns:344fr 500fr;gap:6px;margin-bottom:8px}
+.psQ{position:relative;border:3px solid var(--nk);overflow:hidden}
+.psQ.busto{background:var(--fc) radial-gradient(rgba(13,13,15,.22) 1.6px,transparent 2px) 0 0/9px 9px}
+.psQ.corpo{background:linear-gradient(var(--tq),var(--az))}
+.psQ canvas{width:100%;height:auto;display:block}
+.psLeg{position:absolute;left:0;bottom:0;background:var(--nk);color:var(--pp);font:800 9.5px/1 var(--info);letter-spacing:.1em;text-transform:uppercase;padding:3px 6px;white-space:nowrap}
+.psInfo h3{display:inline-block;margin:0;font:400 clamp(22px,2.8vw,32px)/1 var(--grito);text-transform:uppercase;background:var(--fc);border:3px solid var(--nk);box-shadow:3px 3px 0 var(--nk);padding:4px 10px 2px;transform:rotate(-2deg)}
+.psNome{margin:7px 0 4px;font:400 13.5px/1.3 var(--zine)}
+.psLin{margin:4px 0;font:600 14px/1.32 var(--info)}
+.psLin b{font-weight:800;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.psInfo button{margin-top:8px;min-height:40px;padding:6px 12px;font-size:14px}
+@media(max-width:900px),(max-height:520px){.psTopo p{display:none}}
+@media(max-width:640px){#psLista{grid-template-columns:1fr}}
+</style>
+<div id="pers" role="dialog" aria-label="Personagens (teste)">
+  <div class="psTopo"><h2>Personagens<small>teste</small></h2><p>Esboço 1: três rivais da carreira com busto de fala e boneco da gameplay. Todos inventados.</p><button id="bPersTodos" class="main">Ouvir os três</button><button id="bPersVolta" class="alt">Voltar</button></div>
+  <div id="psLista"></div>
+</div>
+<div id="fala" tabindex="-1" role="dialog" aria-label="Fala">
+  <div class="flLinha">
+    <div class="flBusto"><canvas id="flCv" width="8" height="8"></canvas></div>
+    <div class="flCx">
+      <div id="flNomeW"><b id="flNome"></b><span id="flQuem"></span></div>
+      <p id="flTxt"><span id="flA"></span><span id="flB"></span></p>
+      <span id="flConta"></span>
+      <span class="flAv"><span class="xb a">A</span>toque pra continuar</span>
+    </div>
+  </div>
+</div>
+<!-- ===== FIM: FALAS COM BUSTO E TELA DE PERSONAGENS (Agente M) ===== -->
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="js/agua.js"></script>
+<script src="js/pos.js"></script>
+<script src="js/jogo.js"></script>
+<script src="js/cenario.js"></script>
+<script src="js/picos.js"></script>
+<script src="js/rivais.js"></script>
+<script src="js/elenco.js"></script>
+<script src="js/comissao.js"></script>
+<script src="js/carreira.js"></script>
+<script src="js/mundo.js"></script>
+<script src="js/mapa.js"></script>
+<script src="js/personagem.js"></script>
+<script src="js/cabeca.js"></script>
+<script src="js/corpo.js"></script>
+<script src="js/menu.js"></script>
+<script src="js/falas.js"></script>
+</body>
+</html>

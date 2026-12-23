@@ -1,0 +1,5 @@
+atleta_m.json, atleta_f.json, cabelos.json, pele_*.jpg, cabelo*.jpg, olho.png:
+Universal Base Characters, por Quaternius (https://quaternius.com). Licença CC0 1.0 (domínio público).
+Convertidos e reduzidos pro Haole Simulator.
+
+xbot.json: modelo Xbot (Mixamo), dos exemplos do three.js.
