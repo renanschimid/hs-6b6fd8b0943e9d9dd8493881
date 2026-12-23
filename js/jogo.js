@@ -283,10 +283,10 @@ const MAR={t:0,ondas:[],atual:null,lado:1,chave:null,semente:0,fixa:0,k:0,a0:0,i
   // folga (rodada 3B): segundos de jogo a mais até a primeira onda chegar, pra tela do pico começar com calma
   reinicia(sem,folga){const sp=curPico(),m=sp&&sp.piscina?MARES[2]:marAtual(),tz=sp&&Array.isArray(sp.tamanho)?sp.tamanho:[6,6],ftm=((+tz[0]||6)+(+(tz[1]||tz[0])||6))/2*m.tam;
     this.chave=marChave();this.semente=(sem||this.fixa||Math.floor(Math.random()*2147483646)+1)>>>0;this.t=0;this.ondas=[];this.atual=null;this.k=0;this.grade=[];this._us=undefined;this._rg=rngDe(this.semente^0x9e3779b9);
-    this.pool=!!(sp&&sp.piscina);this.itv=(this.pool?10:clamp(7+1.1*ftm,8,16))*TS;this.a0=REM_C*REM_T+(folga||0);this._nasce()},
+    this.pool=!!(sp&&sp.piscina);this.itv=(this.pool?7:clamp(4.5+0.6*ftm,6,10))*TS;this.a0=REM_C*REM_T+(folga||0);this._nasce()},
   // grade do mar: as ondas chegam de MAR.itv em MAR.itv segundos, em séries de 3 a 6 (a do meio é a maior), com 1 a 3 vagas vazias entre as séries (calmaria). O tamanho base muda aos poucos de uma série pra outra. Devolve a vaga k: {tk: tamanho relativo dentro da série, us: sorteio do tamanho base da série} ou 0 (vaga vazia)
   _vaga(k){while(this.grade.length<=k){const R=this._rg,n=3+Math.floor(R()*4),us=this._us=this._us===undefined?R():clamp(this._us+(R()-0.5)*0.7,0,1);for(let i=0;i<n;i++)this.grade.push({us,tk:this.pool?1:0.86+0.24*Math.sin(Math.PI*(i+0.5)/n)+(R()-0.5)*0.06});
-      const c=R(),v=this.pool?0:c<0.55?1:c<0.88?2:3;for(let i=0;i<v;i++)this.grade.push(0)}return this.grade[k]},
+      const c=R(),v=this.pool?0:c<0.58?0:c<0.92?1:2;for(let i=0;i<v;i++)this.grade.push(0)}return this.grade[k]},
   horaDe(k){return this.a0+k*this.itv},
   _nasce(){while(this.horaDe(this.k)-MAR_TA<=this.t){const v=this._vaga(this.k);if(v)this.ondas.push(new Onda(++this.n,(this.semente+this.k*7919)>>>0,this.horaDe(this.k)-MAR_TA,v.tk,v.us));this.k++}},
   _limpa(){for(let i=this.ondas.length-1;i>=0;i--){const o=this.ondas[i];o.atualiza(this.t);if(o.fase==='passou'&&o!==this.atual)this.ondas.splice(i,1)}},
